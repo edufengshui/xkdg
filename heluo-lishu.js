@@ -716,7 +716,13 @@
     if ($('hl-out')) $('hl-out').style.display = _tab === 'chart' ? '' : 'none';
     if ($('hl-ds')) $('hl-ds').style.display = _tab === 'ds' ? '' : 'none';
   }
-  root.xkdgHLTab = function (t) { _tab = t; tabStyle(); render(); };
+  // If drawing a tab fails, say so in the tab instead of doing nothing (Edu 4/12/2026: «Date Selection non è cliccabile»).
+  root.xkdgHLTab = function (t) {
+    _tab = t; tabStyle();
+    try { render(); } catch (e) {
+      try { var bx = $(t === 'ds' ? 'hl-ds' : 'hl-out'); if (bx) bx.innerHTML = '<div style="color:#c0392b;font-size:12px;line-height:1.5;">This tab could not be drawn: ' + esc(String(e && e.message || e)) + '<br><span style="color:#888;">Close and reopen the app; if it stays, send this line to Claude.</span></div>'; } catch (e2) {}
+    }
+  };
   // Opened from the XKDG Date Selection (Edu, 11/11/2026: A and B inside XKDG). o.tab = 'chart' (natal reading) or 'ds';
   // o.ds = { purpose, from, to } (ISO dates) pre-fills the He Luo Date Selection and runs it, for the same days as the XKDG scan.
   var _dsPreset = null;
@@ -730,7 +736,8 @@
     var box = $('hl-ds'); if (!box || _tab !== 'ds') return;
     if (!root.XKDGHeluoDS || !root.XKDG_HELUO_SCORES || !NJ()) { box.innerHTML = '<div style="font-size:12px;color:#999;">Loading…</div>'; return; }
     if (_dsPreset && root.xkdgHLDSPreset) { root.xkdgHLDSPreset(_dsPreset); _dsPreset = null; }
-    root.XKDGHeluoDS.render(box, _chart);
+    try { root.XKDGHeluoDS.render(box, _chart); }
+    catch (e) { box.innerHTML = '<div style="color:#c0392b;font-size:12px;line-height:1.5;">The Date Selection could not be drawn: ' + esc(String(e && e.message || e)) + '<br><span style="color:#888;">Close and reopen the app; if it stays, send this line to Claude.</span></div>'; }
   }
   var REL = { B: 'Brothers', C: 'Children', W: 'Wealth', G: 'Ghost', P: 'Parent' };
   var REL_CN = { B: '兄弟', C: '子孫', W: '妻財', G: '官鬼', P: '父母' };
