@@ -19,6 +19,7 @@
  *
  * Experimental: visible only to the licences in XKDG_NAYIN_OWNERS (app-bazi.js xkdgNayinAllowed).
  * Charts -> "♫ Na Yin Frequencies".  window.openNayinAudio()
+ * Date Selection results -> ♫ chip on each date/hour (Edu 06/12/2026).  window.openNayinAudioFor({date, time})
  */
 (function () {
   'use strict';
@@ -422,12 +423,25 @@
     who.innerHTML = (list.length ? '' : '<option value="">— no person with a birth date —</option>')
       + list.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.time ? '' : ' (no hour)') + '</option>'; }).join('');
     if (keep && list.some(function (x) { return x.name === keep; })) who.value = keep;
+    // A calendar date follows the main calendar (the date and time loaded in the main form), unless one is given.
+    var at = arguments[0];
+    if (at && at.date) {
+      $('ny-mode').value = 'date'; $('ny-date').value = at.date; $('ny-time').value = at.time || '';
+    } else if (!_opened) {
+      var md = ($('date') || {}).value, mt = ($('time') || {}).value;
+      if (md) { $('ny-date').value = md; $('ny-time').value = mt || ''; }
+    }
+    _opened = true;
     ov.style.display = 'flex';
     modeUI();
   }
+  var _opened = false;
+  // From a Date Selection result (app-bazi.js xkdgNayinFromScan): {date:'YYYY-MM-DD', time:'HH:MM'} civil wall clock.
+  function openFor(at) { open(at || null); }
   function close() { stop(); var ov = $('nayin-overlay'); if (ov) ov.style.display = 'none'; }
 
-  window.openNayinAudio = open;
+  window.openNayinAudio = function () { open(); };
+  window.openNayinAudioFor = openFor;
   window.nayinClose = close;
   window.nayinMode = modeUI;
   window.nayinCompute = compute;

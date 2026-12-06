@@ -4816,6 +4816,22 @@ function localISODate(date) {
     return `${y}-${m}-${d}`;
 }
 
+// Edu 06/12/2026: the ♫ chip of a Date Selection result opens the Na Yin audio frequencies (nayin-audio.js) of that
+// date and hour. Same TST → civil wall-clock step as loadDateIntoMain (midpoint of the 時辰), without touching the main form.
+function xkdgNayinFromScan(isoDate, hourIndex) {
+    if (!window.openNayinAudioFor) return;
+    const dP = isoDate.split('-').map(Number);
+    let dateStr = isoDate, timeStr = '';
+    try {
+        const lt = XKDGSolarTime.currentLonTz();
+        if (lt && isFinite(lt.lonDeg)) {
+            const w = XKDGSolarTime.wallClockFromTST(dP[0], dP[1], dP[2], HOUR_STARTS[hourIndex], 30, lt.lonDeg, lt.tzOffsetMin);
+            dateStr = w.y + '-' + String(w.mo).padStart(2, '0') + '-' + String(w.d).padStart(2, '0');
+            timeStr = String(w.h).padStart(2, '0') + ':' + String(w.mi).padStart(2, '0');
+        }
+    } catch (e) {}
+    window.openNayinAudioFor({ date: dateStr, time: timeStr });
+}
 function loadDateIntoMain(isoDate, hourIndex, isZiSecondHalf) {
     const hourStart = (hourIndex === 0 && isZiSecondHalf) ? 0 : HOUR_STARTS[hourIndex];
     const dP = isoDate.split('-').map(Number);
@@ -5022,9 +5038,12 @@ function renderScanResults(results, mode) {
     const maxScore = hasNegSort
         ? Math.max(...results.map(r => r.negativeScore || 0))
         : Math.max(...results.map(r => r.score + (r._hlAdj || 0)));
+    const _nyScanOk = !!(window.openNayinAudioFor && typeof xkdgNayinAllowed === 'function' && xkdgNayinAllowed());
     container.innerHTML = purposeHeader + sortToggleHTML + _hlNoteHtml + results.map(r => {
         const s = hasNegSort ? (r.negativeScore || 0) : Math.round((r.score + (r._hlAdj || 0)) * 10) / 10;
         const hlChip = r._hl ? ` <span onclick="event.stopPropagation();xkdgHLDay('${r.isoDate}')" title="He Luo Li Shu: XKDG ${r.score}${r._hlPts ? (r._hlPts > 0 ? ' +' : ' −') + Math.abs(r._hlPts * 5) + '% = ' + (r._hlAdj > 0 ? '+' : '−') + Math.abs(r._hlAdj) + ' He Luo' : ''} — tap for the reading of the day" style="cursor:pointer;font-size:11px;font-weight:bold;padding:1px 5px;border-radius:8px;border:1px solid #5e35b1;background:#fff;color:${r._hlPts > 0 ? '#2e7d32' : r._hlPts < 0 ? '#c62828' : '#5e35b1'};white-space:nowrap;">☯${r._hlPts > 0 ? '+' + (r._hlPts * 5) + '%' : r._hlPts < 0 ? '−' + Math.abs(r._hlPts * 5) + '%' : ''}</span>` : '';
+        // Edu 06/12/2026: ♫ opens the Na Yin audio frequencies of this date and hour (experimental, Edu only).
+        const nyChip = _nyScanOk ? ` <span onclick="event.stopPropagation();xkdgNayinFromScan('${r.isoDate}',${r.hourIndex})" title="Na Yin audio frequencies of this date and hour" style="cursor:pointer;font-size:13px;color:#00897b;font-weight:bold;">♫</span>` : '';
         const hlSum = r._hl ? XKDGHeluoDS.xkSummary(r._hl) : '';
         const hlTag = hlSum ? `<span style="font-size:10px;font-weight:bold;color:#5e35b1;cursor:pointer;" onclick="event.stopPropagation();xkdgHLDay('${r.isoDate}')">☯ ${hlSum}</span>` : '';
         const rankClass = s >= maxScore * 0.9 ? 'rank-1'
@@ -5082,7 +5101,7 @@ function renderScanResults(results, mode) {
         const blueTagsHtml = [...r.blueLabels, ...r.matchLabels, ...r.qualLabels].filter(Boolean)
             .map(t => `<span style="cursor:pointer;" onclick="event.stopPropagation();showBadgeTip(this,'${t.replace(/'/g,"\\'")}')">${t}</span>`).join(' · ');
         return `<div class="scan-item ${rankClass}" style="cursor:pointer;${negBg?'background:'+negBg+' !important;border-left:4px solid #c62828 !important;':(r.cure ? XKDG_CURE_ROW_STYLE : '')}" onclick="loadDateIntoMain('${r.isoDate}', ${r.hourIndex})" title="Click to load this date">
-            <div class="scan-score"${negBg?' style="color:'+negTextColor+';font-weight:bold;"':''}>${r.cure && !negBg ? '<span title="Cure date" style="font-size:14px;">🌿</span>' : ''}${displayScore}${aTag}${bTag}${hlChip}</div>
+            <div class="scan-score"${negBg?' style="color:'+negTextColor+';font-weight:bold;"':''}>${r.cure && !negBg ? '<span title="Cure date" style="font-size:14px;">🌿</span>' : ''}${displayScore}${aTag}${bTag}${hlChip}${nyChip}</div>
             <div class="scan-date">📅 ${r.date}<br><small>${HOUR_ROMAN_NAMES[r.hourIndex]||''} ${getTSTHourLabel(r.hourIndex)}</small></div>
             <div class="scan-tags">${r.wuJiSha ? wuJiShaBadge(r.wuJiSha) + ' ' : ''}${[purposeCondLabel, blueTagsHtml, hlTag].filter(Boolean).join(' · ')}${r.blAlert ? ` <span style="font-size:10px;">${xkdgBLStatusHtml(r.blAlert)}</span>` : ''}${r.cure ? ' ' + xkdgCureBadge(r.cure) : ''} ${spiritStr} ${nayinStr} ${nayinPersonStr} ${keStr} ${(r.purposeQimen||[]).map(pq=>_pqBadge(pq,false)).join(' ')} ${(r.purposeQimenR||[]).map(pq=>_pqBadge(pq,true)).join(' ')} ${fsBuildHouseBadgeHtml(r.fsBadge, r.isoDate+'-'+r.hourIndex)}</div>
         </div>`;
