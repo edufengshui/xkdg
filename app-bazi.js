@@ -10529,6 +10529,16 @@ function xkdgHeluoAllowed() {
     } catch (e) { return false; }
 }
 try { window.xkdgHeluoAllowed = xkdgHeluoAllowed; } catch (e) {}
+// Edu 06/12/2026: the Na Yin audio frequencies (nayin-audio.js) are experimental — closed to the students
+// like He Luo, but with their own list so the two can be opened separately. To open it to everybody: return true here.
+const XKDG_NAYIN_OWNERS = ['edu'];
+function xkdgNayinAllowed() {
+    try {
+        const lic = JSON.parse(localStorage.getItem('xkdg_license') || 'null');
+        return !!(lic && lic.name && XKDG_NAYIN_OWNERS.indexOf(String(lic.name).trim().toLowerCase()) >= 0);
+    } catch (e) { return false; }
+}
+try { window.xkdgNayinAllowed = xkdgNayinAllowed; } catch (e) {}
 // heluo-lishu.js decides once, at start: when a licence check changes the answer, reload once.
 function _xkdgHeluoReloadIf(before) {
     try { if (xkdgHeluoAllowed() !== before) setTimeout(function () { location.reload(); }, 300); } catch (e) {}

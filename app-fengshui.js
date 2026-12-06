@@ -4301,6 +4301,8 @@ function xkdgChartsToggle(){
           + 'margin-bottom:8px;font-size:15px;font-weight:bold;color:#fff;cursor:pointer;';
   function sect(t){ return '<div style="font:600 11px system-ui;color:#888;text-transform:uppercase;'
                          + 'letter-spacing:1px;margin:12px 0 6px;">' + t + '</div>'; }
+  // Edu 06/12/2026: Na Yin audio frequencies, experimental (app-bazi.js xkdgNayinAllowed), checked each time the menu opens.
+  var _nyOk = false; try { _nyOk = !!(window.openNayinAudio && window.xkdgNayinAllowed && window.xkdgNayinAllowed()); } catch (e) {}
   var h = '<div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:16px;'
         + 'box-shadow:0 12px 44px rgba(0,0,0,.32);">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;">'
@@ -4314,9 +4316,10 @@ function xkdgChartsToggle(){
         + '<button onclick="xkdgChartsPick(\'qmdjmonth\')" style="' + BTN + 'background:#1a237e;">🗓 QMDJ Month chart</button>'
         + '<button onclick="xkdgChartsPick(\'qmdjmulti\')" style="' + BTN + 'background:#311b92;">🧩 QMDJ Multiple charts</button>'
         // Session 58 (Edu): the charts of a person's birth have their own section.
-        + ((window.openQmdjLifeChart || window.openHeluoLishu) ? sect('Birth charts') : '')
+        + ((window.openQmdjLifeChart || window.openHeluoLishu || _nyOk) ? sect('Birth charts') : '')
         + (window.openQmdjLifeChart ? '<button onclick="xkdgChartsPick(\'qmdjlife\')" style="' + BTN + 'background:#4527a0;">👤 QMDJ Life chart</button>' : '')   // session 58
         + (window.openHeluoLishu ? '<button onclick="xkdgChartsPick(\'heluo\')" style="' + BTN + 'background:#00695c;">☯ He Luo Li Shu 河洛理數</button>' : '')   // session 53: Edu only for now
+        + (_nyOk ? '<button onclick="xkdgChartsPick(\'nayin\')" style="' + BTN + 'background:#00897b;">♫ Na Yin Frequencies 納音</button>' : '')   // Edu 06/12/2026: experimental, Edu only
         + sect('On the luopan · current house')
         + '<button onclick="xkdgChartsPick(\'liqi\')" style="' + BTN + 'background:#8a6a1f;">\ud83c\udfe0 QMDJ Li Qi \u00b7 Flying Pan</button>';
   try {
@@ -4342,6 +4345,7 @@ function xkdgChartsPick(v){
   if (v === 'qmdjmulti') { if (window.openQmdjMultiChart) openQmdjMultiChart(); return; }
   if (v === 'qmdjlife')  { if (window.openQmdjLifeChart) openQmdjLifeChart(); return; }
   if (v === 'heluo')     { if (window.openHeluoLishu) openHeluoLishu(); return; }
+  if (v === 'nayin')     { if (window.openNayinAudio) openNayinAudio(); return; }
   if (v === 'liqi')     { if (window.openLiQiPanel) openLiQiPanel(); return; }
   try {
     var fv = document.getElementById('fengshui-view');
