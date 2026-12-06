@@ -173,6 +173,7 @@
     if (!_R) return null; var o = opt();
     if (kind === 'A') return sessA(_R, o.centre, o.beat, o.min);
     if (kind === 'B') return sessB(_R, o.centre, o.beat, o.min);
+    if (kind === 'P') return _R.by[arg] ? sessA(_R, arg, o.beat, o.min) : null;   // one pillar alone
     if (kind === 'D') { var p = String(arg).split('+'); return sessDirect(_R, p[0], p[1], o.min); }
     return null;
   }
@@ -222,14 +223,14 @@
     if (R.blood) h += '<div style="background:#fffb00;border-radius:6px;padding:5px 8px;font-size:13px;font-weight:bold;margin-bottom:6px;">Blood Link' + (R.family ? ' · ' + esc(R.family) + ' family' : '')
       + ' — the Parent (' + LBL[R.centre] + ') is the centre of the chord.</div>';
     else if (R.voices.length < 4) h += para('<span style="color:#999;">No hour given: three voices (Year, Month, Day). Add the time for the Hour pillar and the Blood Link check.</span>');
-    h += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;"><tr><th ' + th + '>Pillar</th><th ' + th + '>Hexagram</th><th ' + th + '>Element</th><th ' + th + '>Period</th><th ' + th + '>Note · frequency</th><th ' + th + '>In the chord</th></tr>';
+    h += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;"><tr><th ' + th + '>Pillar</th><th ' + th + '>Hexagram</th><th ' + th + '>Element</th><th ' + th + '>Period</th><th ' + th + '>Note · frequency</th><th ' + th + '>In the chord</th><th ' + th + '>Alone</th></tr>';
     ['hour', 'day', 'month', 'year'].forEach(function (k) {
       var v = R.by[k]; if (!v) return;
       var fn = k === o.centre ? '<b style="color:#b71c1c;">Centre · binaural carrier</b>' : (k === 'year' ? 'Deep bass (foundation)' : k === 'hour' ? 'Upper harmonic' : k === 'day' ? 'Harmonic heart' : 'Middle voice');
       h += '<tr' + (k === o.centre ? ' style="background:#fff8e1;"' : '') + '><td ' + td + '><b>' + LBL[k] + '</b><br>' + v.gz + ' ' + v.py + '</td>'
         + '<td ' + td + '>' + v.hex + ' ' + esc(v.name) + (v.role ? ' <b style="color:' + (v.role === 'P' ? '#d40000' : '#0044cc') + ';">' + v.role + '</b>' : '') + '</td>'
         + '<td ' + td + '><b>' + v.num + '</b> ' + v.el + '</td><td ' + td + '>' + v.per + '</td>'
-        + '<td ' + td + '>' + v.wuyin + ' · ' + v.note + ' <b>' + hz(v.f) + ' Hz</b></td><td ' + td + '>' + fn + '</td></tr>';
+        + '<td ' + td + '>' + v.wuyin + ' · ' + v.note + ' <b>' + hz(v.f) + ' Hz</b></td><td ' + td + '>' + fn + '</td><td ' + td + ' nowrap>' + pb('P', k) + '</td></tr>';
     });
     h += '</table></div>';
 
