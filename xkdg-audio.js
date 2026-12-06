@@ -177,7 +177,7 @@
   // birth chart. A chosen cure is one more voice of the chord (its Element number -> note, octave 3) and it
   // bridges the rhythm: a pillar isolated on the Periods that the cure reaches joins the pulse of the others.
   var _cureCache = {}, _cureSel = {}, _cureKey = '';
-  function lab(v) { return v.cure ? 'Cure ' + v.hex : LBL[v.key]; }
+  function lab(v) { return v.cure ? '5th pillar cure ' + v.hex : LBL[v.key]; }
   function cures(R) {
     if (R.voices.length < 4) return null;
     var key = R.voices.map(function (v) { return v.gz; }).join('');
@@ -391,7 +391,7 @@
       else if (!_CU.list.length) cu = para('No cure hexagram found for this chart.');
       else {
         cu += para('Isolated in this chart: <b>' + _CU.iso.map(function (x) { return LBL[x.pillar] + ' ' + (x.f === 'qi' ? 'Element ' : 'Period ') + x.value; }).join(' · ')
-          + '</b>. The hexagrams below are the cures the app finds for it (Person view). Tap one or more: each becomes a voice of the chord, and a pillar it reaches on the Periods pulses in phase with the others.');
+          + '</b>. The hexagrams below are the cures the app finds for it (Person view). Tap one or more: a cure is a fifth pillar. It replaces none of the others; it is one more voice of the chord, and the pillar it reaches on the Periods pulses in phase with the rest.');
         cu += '<div style="margin:4px 0;">' + _CU.list.map(function (c) {
           var on = !!_cureSel[c.hex], nm = (typeof HEX_NAMES !== 'undefined' && HEX_NAMES[c.hex]) || '';
           return '<button onclick="xkdgAudioCure(' + c.hex + ')" title="' + (c.kind === 'family' ? 'Family cure' + (c.family ? ': ' + esc(c.family.join(', ')) : '') : 'Main cure') + (c.voidW ? ' — void warning' : '') + '" style="margin:2px 4px 2px 0;padding:4px 9px;border-radius:14px;font-size:12px;cursor:pointer;border:1.5px solid #2e7d32;'
@@ -401,7 +401,7 @@
         if (SEL.length) cu += para('Chosen: ' + SEL.map(function (c) { var v = cureVoice(c); return '<b>' + c.hex + ' ' + esc(v.name) + '</b> → ' + v.el + ' ' + v.note + ' ' + hz(v.f) + ' Hz'; }).join(' · ')
           + '. Listen with <b>Mode B</b> below.') + '<button style="' + btn + '" onclick="xkdgAudioCure(0)">Clear the cures</button>';
       }
-      h += box('🌿 Cures', cu, true);
+      h += box('🌿 5th pillar cure', cu, true);
     }
 
     // Mode A
