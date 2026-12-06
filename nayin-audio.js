@@ -19,6 +19,7 @@
  *
  * Experimental: visible only to the licences in XKDG_NAYIN_OWNERS (app-bazi.js xkdgNayinAllowed).
  * Charts -> "♫ Na Yin Frequencies".  window.openNayinAudio()
+ * Date Selection results -> ♫ chip on each date/hour (Edu 06/12/2026).  window.openNayinAudioFor({date, time})
  */
 (function () {
   'use strict';
@@ -179,14 +180,17 @@
     return null;
   }
 
-  var _ac = null, _timer = null, _end = 0;
+  var _ac = null, _timer = null, _end = 0, _stId = 'ny-status';
+  // Per-channel gains of a tone: gl / gr when given (panned voices, xkdg-audio.js), else from ch and g.
+  function gL(x) { return x.gl != null ? x.gl : (x.ch !== 'R' ? x.g : 0); }
+  function gR(x) { return x.gr != null ? x.gr : (x.ch !== 'L' ? x.g : 0); }
   function stop() {
     if (_timer) { clearInterval(_timer); _timer = null; }
     if (_ac) { try { _ac.close(); } catch (e) {} _ac = null; }
-    var st = $('ny-status'); if (st) st.textContent = '';
+    ['ny-status', _stId].forEach(function (id) { var st = $(id); if (st) st.textContent = ''; });
   }
-  function play(sess, vol) {
-    stop();
+  function play(sess, vol, statusId) {
+    stop(); _stId = statusId || 'ny-status';
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) { alert('This browser cannot generate audio.'); return; }
     var ac = new AC(); _ac = ac;
@@ -194,17 +198,19 @@
     var merger = ac.createChannelMerger(2); merger.connect(master); master.connect(ac.destination);
     var now = ac.currentTime + 0.1;
     sess.tones.forEach(function (x) {
-      var o = ac.createOscillator(), g = ac.createGain(), a = now + x.t0, b = now + x.t1, f = Math.min(x.fade, (x.t1 - x.t0) / 2);
+      var o = ac.createOscillator(), a = now + x.t0, b = now + x.t1, f = Math.min(x.fade, (x.t1 - x.t0) / 2);
       o.type = 'sine'; o.frequency.value = x.f;
-      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(x.g, a + f);
-      g.gain.setValueAtTime(x.g, b - f); g.gain.linearRampToValueAtTime(0, b);
-      o.connect(g);
-      if (x.ch !== 'R') g.connect(merger, 0, 0);
-      if (x.ch !== 'L') g.connect(merger, 0, 1);
+      [gL(x), gR(x)].forEach(function (lev, chn) {
+        if (!lev) return;
+        var g = ac.createGain();
+        g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(lev, a + f);
+        g.gain.setValueAtTime(lev, b - f); g.gain.linearRampToValueAtTime(0, b);
+        o.connect(g); g.connect(merger, 0, chn);
+      });
       o.start(a); o.stop(b + 0.05);
     });
     _end = now + sess.dur;
-    var st = $('ny-status');
+    var st = $(_stId);
     _timer = setInterval(function () {
       if (!_ac) return;
       var left = Math.max(0, _end - _ac.currentTime), m = Math.floor(left / 60), s = Math.floor(left % 60);
@@ -221,16 +227,16 @@
     hdr.setUint16(20, 1, true); hdr.setUint16(22, 2, true); hdr.setUint32(24, SR, true); hdr.setUint32(28, SR * 4, true);
     hdr.setUint16(32, 4, true); hdr.setUint16(34, 16, true); ws(36, 'data'); hdr.setUint32(40, n * 4, true);
     parts.push(hdr.buffer);
-    var tw = sess.tones.map(function (x) { return { w: 2 * Math.PI * x.f / SR, a: Math.round(x.t0 * SR), b: Math.round(x.t1 * SR), f: Math.max(1, Math.round(Math.min(x.fade, (x.t1 - x.t0) / 2) * SR)), g: x.g, L: x.ch !== 'R', R: x.ch !== 'L' }; });
+    var tw = sess.tones.map(function (x) { return { w: 2 * Math.PI * x.f / SR, a: Math.round(x.t0 * SR), b: Math.round(x.t1 * SR), f: Math.max(1, Math.round(Math.min(x.fade, (x.t1 - x.t0) / 2) * SR)), L: gL(x), R: gR(x) }; });
     for (var s0 = 0; s0 < n; s0 += CH) {
       var len = Math.min(CH, n - s0), buf = new Int16Array(len * 2);
       for (var i = 0; i < len; i++) {
         var k = s0 + i, l = 0, r = 0;
         for (var j = 0; j < tw.length; j++) {
           var x = tw[j]; if (k < x.a || k >= x.b) continue;
-          var env = x.g; if (k - x.a < x.f) env *= (k - x.a) / x.f; else if (x.b - k < x.f) env *= (x.b - k) / x.f;
+          var env = 1; if (k - x.a < x.f) env = (k - x.a) / x.f; else if (x.b - k < x.f) env = (x.b - k) / x.f;
           var v = Math.sin(x.w * (k - x.a)) * env;
-          if (x.L) l += v; if (x.R) r += v;
+          l += v * x.L; r += v * x.R;
         }
         buf[i * 2] = Math.max(-32767, Math.min(32767, Math.round(l * vol * 32767)));
         buf[i * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(r * vol * 32767)));
@@ -422,17 +428,30 @@
     who.innerHTML = (list.length ? '' : '<option value="">— no person with a birth date —</option>')
       + list.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.time ? '' : ' (no hour)') + '</option>'; }).join('');
     if (keep && list.some(function (x) { return x.name === keep; })) who.value = keep;
+    // A calendar date follows the main calendar (the date and time loaded in the main form), unless one is given.
+    var at = arguments[0];
+    if (at && at.date) {
+      $('ny-mode').value = 'date'; $('ny-date').value = at.date; $('ny-time').value = at.time || '';
+    } else if (!_opened) {
+      var md = ($('date') || {}).value, mt = ($('time') || {}).value;
+      if (md) { $('ny-date').value = md; $('ny-time').value = mt || ''; }
+    }
+    _opened = true;
     ov.style.display = 'flex';
     modeUI();
   }
+  var _opened = false;
+  // From a Date Selection result (app-bazi.js xkdgNayinFromScan): {date:'YYYY-MM-DD', time:'HH:MM'} civil wall clock.
+  function openFor(at) { open(at || null); }
   function close() { stop(); var ov = $('nayin-overlay'); if (ov) ov.style.display = 'none'; }
 
-  window.openNayinAudio = open;
+  window.openNayinAudio = function () { open(); };
+  window.openNayinAudioFor = openFor;
   window.nayinClose = close;
   window.nayinMode = modeUI;
   window.nayinCompute = compute;
   window.nayinPlay = doPlay;
   window.nayinSave = doSave;
   window.nayinStop = stop;
-  window.XKDGNayinAudio = { pillar: pillar, pillarsOf: pillarsOf, balance: balance, sessionFor: sessionFor, wav: wav };
+  window.XKDGNayinAudio = { pillar: pillar, pillarsOf: pillarsOf, balance: balance, sessionFor: sessionFor, wav: wav, play: play, stop: stop, isPlaying: function () { return !!_ac; } };
 })();
