@@ -31,6 +31,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var KEYS = ['year', 'month', 'day', 'hour'], LBL = { year: 'Year', month: 'Month', day: 'Day', hour: 'Hour' };
   var OCT = { year: 2, month: 3, day: 3, hour: 4 };
+  // Register: 0 = the octaves of the guide, -1 = everything one octave lower ("deep"); set from the window before building.
+  var _oct = 0;
   var STEM_PY = { '甲': 'Jia', '乙': 'Yi', '丙': 'Bing', '丁': 'Ding', '戊': 'Wu', '己': 'Ji', '庚': 'Geng', '辛': 'Xin', '壬': 'Ren', '癸': 'Gui' };
   var BR_PY = { '子': 'Zi', '丑': 'Chou', '寅': 'Yin', '卯': 'Mao', '辰': 'Chen', '巳': 'Si', '午': 'Wu', '未': 'Wei', '申': 'Shen', '酉': 'You', '戌': 'Xu', '亥': 'Hai' };
   // number -> [element, Wuyin, note letter, semitone from C]
@@ -89,7 +91,7 @@
         role = mine.length ? (par ? 'P' : 'C') : '';
       } catch (er) {}
       return { key: k, gz: x.stem + x.branch, py: (STEM_PY[x.stem] || '') + ' ' + (BR_PY[x.branch] || ''), hex: x.hex, name: (typeof HEX_NAMES !== 'undefined' && HEX_NAMES[x.hex]) || '',
-               num: x[NOTE_FROM], per: x[BEAT_FROM], el: e[0], wuyin: e[1], note: e[2] + OCT[k], semi: e[3], f: freq(e[3], OCT[k]), role: role };
+               num: x[NOTE_FROM], per: x[BEAT_FROM], el: e[0], wuyin: e[1], note: e[2] + (OCT[k] + _oct), semi: e[3], f: freq(e[3], OCT[k] + _oct), role: role };
     });
     var by = {}; voices.forEach(function (v) { by[v.key] = v; });
     // centre: Parent of the Blood Link (Month first, as the guide's example, then Day, Year, Hour), else the Day
@@ -202,7 +204,7 @@
   function cureVoice(c) {
     var num = NOTE_FROM === 'qi' ? c.qi : c.yun, per = BEAT_FROM === 'yun' ? c.yun : c.qi, e = EL[num];
     return { key: 'cure' + c.hex, cure: true, c: c, hex: c.hex, name: (typeof HEX_NAMES !== 'undefined' && HEX_NAMES[c.hex]) || '', num: num, per: per,
-             el: e[0], wuyin: e[1], note: e[2] + 3, semi: e[3], f: freq(e[3], 3) };
+             el: e[0], wuyin: e[1], note: e[2] + (3 + _oct), semi: e[3], f: freq(e[3], 3 + _oct) };
   }
   // R plus the chosen cure voices
   function withCures(R, sel) {
@@ -304,6 +306,7 @@
     var per = who ? people().filter(function (x) { return x.name === who; })[0] : null;
     if (per) { d = per.date; t = per.time; lon = per.lon; utc = per.utc; dst = per.dst; }
     var dr = $('xa-date-row'); if (dr) dr.style.display = per ? 'none' : '';
+    _oct = (($('xa-reg') || {}).value === 'deep') ? -1 : 0;
     var R = build(d, t, lon, utc, dst);
     if (!R.ok) { _R = null; out.innerHTML = '<div style="color:#c0392b;font-size:12px;">' + esc(R.error) + '</div>'; return; }
     R.title = per ? per.name : d + (t ? ' ' + t : ''); _R = R;
@@ -425,7 +428,7 @@
     r += para('<span style="color:#b71c1c;">Listening is a traditional tool of attunement and awareness; it does not replace medical advice. Do not use while driving.</span>');
     h += box('ℹ️ Practical rules', r, false);
     h += '<div style="font-size:10px;color:#999;margin-top:6px;line-height:1.5;">Experimental (Edu, 06/12/2026). A4 = 440 Hz. Element number → note (1-6 Water A, 2-7 Fire G, 3-8 Wood E, 4-9 Metal D); '
-      + 'Year octave 2, Month and Day octave 3, Hour octave 4. Period numbers → beat. The sound is generated on the device: no audio file is stored.</div>';
+      + 'Year octave 2, Month and Day octave 3, Hour octave 4' + (_oct ? ' (here all one octave lower: deep pitch)' : '') + '. Period numbers → beat. The sound is generated on the device: no audio file is stored.</div>';
     out.innerHTML = h;
   }
 
@@ -454,6 +457,7 @@
         +   '</div>'
         +   '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:#555;margin-bottom:6px;">'
         +     'Beat <select id="xa-beat" onchange="xkdgAudioCompute(1)" style="' + sel + 'font-size:12px;"></select>'
+        +     '<select id="xa-reg" onchange="xkdgAudioCompute(1)" style="' + sel + 'font-size:12px;"><option value="std">Pitch: standard</option><option value="deep">Pitch: deep · one octave lower</option></select>'
         +     '<select id="xa-min" style="' + sel + 'font-size:12px;"><option value="15">15 min</option><option value="20" selected>20 min</option><option value="30">30 min</option></select>'
         +     'Volume <input id="xa-vol" type="range" min="5" max="60" value="25" style="width:90px;">'
         +     '<button onclick="xkdgAudioStop()" style="border:1px solid #c62828;color:#c62828;background:#fff;border-radius:6px;font-size:12px;padding:3px 10px;cursor:pointer;">■ Stop</button>'
