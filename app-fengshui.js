@@ -4315,6 +4315,7 @@ function xkdgChartsToggle(){
         + '<button onclick="xkdgChartsPick(\'qmdjday\')" style="' + BTN + 'background:#283593;">📆 QMDJ Day chart</button>'
         + '<button onclick="xkdgChartsPick(\'qmdjmonth\')" style="' + BTN + 'background:#1a237e;">🗓 QMDJ Month chart</button>'
         + '<button onclick="xkdgChartsPick(\'qmdjmulti\')" style="' + BTN + 'background:#311b92;">🧩 QMDJ Multiple charts</button>'
+        + ((_nyOk && window.openXkdgAudio) ? '<button onclick="xkdgChartsPick(\'xkdgaudio\')" style="' + BTN + 'background:#283593;">♫ XKDG Frequencies 玄空大卦</button>' : '')   // Edu 06/12/2026: experimental, Edu only
         // Session 58 (Edu): the charts of a person's birth have their own section.
         + ((window.openQmdjLifeChart || window.openHeluoLishu || _nyOk) ? sect('Birth charts') : '')
         + (window.openQmdjLifeChart ? '<button onclick="xkdgChartsPick(\'qmdjlife\')" style="' + BTN + 'background:#4527a0;">👤 QMDJ Life chart</button>' : '')   // session 58
@@ -4346,6 +4347,7 @@ function xkdgChartsPick(v){
   if (v === 'qmdjlife')  { if (window.openQmdjLifeChart) openQmdjLifeChart(); return; }
   if (v === 'heluo')     { if (window.openHeluoLishu) openHeluoLishu(); return; }
   if (v === 'nayin')     { if (window.openNayinAudio) openNayinAudio(); return; }
+  if (v === 'xkdgaudio') { if (window.openXkdgAudio) openXkdgAudio(); return; }
   if (v === 'liqi')     { if (window.openLiQiPanel) openLiQiPanel(); return; }
   try {
     var fv = document.getElementById('fengshui-view');
