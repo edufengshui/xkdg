@@ -20,6 +20,7 @@
  *
  * Hexagrams, dual Jia Zi, families and the Blood Link verdict come from app-bazi.js; the sound
  * engine (live Web Audio + on-device WAV) is nayin-audio.js. Edu only: xkdgNayinAllowed().
+ * Birth charts get a 🌿 Cures box: the cure hexagrams of the app's Person view, to add to the chord (Edu 06/12/2026).
  * A saved person can be chosen instead of a date: the XKDG chord of the birth chart (Edu 06/12/2026).
  * Charts -> "♫ XKDG Frequencies" · Date Selection results -> ♫.  openXkdgAudio() / openXkdgAudioFor({date,time})
  */
@@ -94,7 +95,7 @@
     // centre: Parent of the Blood Link (Month first, as the guide's example, then Day, Year, Hour), else the Day
     var centre = 'day';
     if (blood) { var pp = ['month', 'day', 'year', 'hour'].filter(function (k) { return by[k] && by[k].role === 'P'; }); if (pp.length) centre = pp[0]; }
-    return { ok: true, P: P, voices: voices, by: by, blood: blood, family: family, items: items, centre: centre, setting: setting };
+    return { ok: true, P: P, voices: voices, by: by, blood: blood, family: family, items: items, centre: centre, setting: setting, res: res };
   }
 
   // ---- the chord: every pair of voices ------------------------------------------------------
@@ -171,6 +172,67 @@
     return { groups: groups, out: out, beatOf: beatOf };
   }
 
+  // ---- cures (Edu 06/12/2026): the cure hexagrams of the app's own Person view -----------------------
+  // xkdgPersonGaps + xkdgGapRemedies (app-bazi.js) list the hexagrams that restore the communication of a
+  // birth chart. A chosen cure is one more voice of the chord (its Element number -> note, octave 3) and it
+  // bridges the rhythm: a pillar isolated on the Periods that the cure reaches joins the pulse of the others.
+  var _cureCache = {}, _cureSel = {}, _cureKey = '';
+  function lab(v) { return v.cure ? 'Cure ' + v.hex : LBL[v.key]; }
+  function cures(R) {
+    if (R.voices.length < 4) return null;
+    var key = R.voices.map(function (v) { return v.gz; }).join('');
+    if (_cureCache[key]) return _cureCache[key];
+    var out = { gaps: null, list: [], none: '' };
+    try {
+      var g = xkdgPersonGaps(R.res); out.gaps = g;
+      if (!g || !g.any) out.none = g && g.bloodLink ? 'All the pillars communicate through ' + g.bloodLink.join(', ') + ': no cure is needed.' : 'All the pillars communicate on the Elements and on the Periods: no cure is needed.';
+      else {
+        var n = new Date(), iso = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2), seen = {};
+        ((xkdgGapRemedies(g, 1, R.res, iso) || {}).hexagrams || []).forEach(function (x) {
+          if (seen[x.hex]) return; seen[x.hex] = 1;
+          var jz = _xkdgJzOfHex(x.hex) || {}, c = { hex: x.hex, qi: x.qi, yun: x.yun, kind: x.kind, family: x.family, harm: x.harmonises, voidW: x.void_warning, stem: jz.stem, branch: jz.branch };
+          try { c.cov = _xkdgCureCovers(g, R.res, c); } catch (e) { c.cov = { covered: [], left: [] }; }
+          out.list.push(c);
+        });
+        out.iso = []; ['qi', 'yun'].forEach(function (f) { g.dims[f].isolated.forEach(function (x) { out.iso.push({ f: f, pillar: x.pillar, value: x.value }); }); });
+      }
+    } catch (e) { out.none = 'The cure tables of the app are not loaded.'; }
+    return (_cureCache[key] = out);
+  }
+  function cureVoice(c) {
+    var num = NOTE_FROM === 'qi' ? c.qi : c.yun, per = BEAT_FROM === 'yun' ? c.yun : c.qi, e = EL[num];
+    return { key: 'cure' + c.hex, cure: true, c: c, hex: c.hex, name: (typeof HEX_NAMES !== 'undefined' && HEX_NAMES[c.hex]) || '', num: num, per: per,
+             el: e[0], wuyin: e[1], note: e[2] + 3, semi: e[3], f: freq(e[3], 3) };
+  }
+  // R plus the chosen cure voices
+  function withCures(R, sel) {
+    if (!sel.length) return R;
+    var X = Object.assign({}, R, { voices: R.voices.concat(sel.map(cureVoice)) });
+    X.by = {}; X.voices.forEach(function (v) { X.by[v.key] = v; });
+    return X;
+  }
+  // The rhythm of the natal pillars, then the cures: a pillar outside the main group joins its beat when a chosen cure
+  // reaches it on the Periods (the app's verdict, or a direct Period relation); the cure voices pulse with the group.
+  function rhythmCured(R, centre, sel, CU) {
+    var RH = rhythm(R, centre); RH.joined = []; RH.left = RH.out.slice();
+    if (!sel.length) return RH;
+    var main = RH.groups[0], beat = main ? main.beat : 10, inMain = main ? main.keys : [];
+    R.voices.forEach(function (v) {
+      if (inMain.indexOf(v.key) >= 0) return;
+      var by = sel.filter(function (c) {
+        var cov = c.cov && c.cov.covered.some(function (x) { return x.f === BEAT_FROM && x.pillar === v.key; });
+        return cov || !!sumRel(c[BEAT_FROM], v.per) || hetu(c[BEAT_FROM], v.per) || c[BEAT_FROM] === v.per;
+      })[0];
+      if (!by) return;
+      RH.beatOf[v.key] = beat; RH.joined.push({ key: v.key, by: by });
+      RH.left = RH.left.filter(function (k) { return k !== v.key; });
+    });
+    sel.forEach(function (c) { RH.beatOf['cure' + c.hex] = beat; });
+    RH.mainBeat = beat;
+    RH.whole = R.voices.every(function (v) { return RH.beatOf[v.key] === beat; });
+    return RH;
+  }
+
   // ---- sessions (tones for nayin-audio.js) ------------------------------------------------------
   var EDGE = 8;
   function sessA(R, centre, beat, min) {
@@ -186,14 +248,14 @@
   // Four-voice concert: 0.18 per voice, centre 0.24, Year 25% left, Hour 25% right; the beat only on the centre.
   // beatOf: {pillar: Hz}; a voice with a beat is split on the two ears (left f, right f + beat), the others are plain.
   function sessB(R, centre, beatOf, min) {
-    var dur = min * 60, tones = [], n = 1 / (0.18 * (R.voices.length - 1) + 0.24);
+    var dur = min * 60, tones = [], nc = R.voices.filter(function (v) { return v.cure; }).length, n = 1 / (0.18 * (R.voices.length - nc - 1) + 0.24 + 0.15 * nc);
     R.voices.forEach(function (v) {
-      var a = (v.key === centre ? 0.24 : 0.18) * n, pan = v.key === centre ? 0 : (v.key === 'year' ? -0.25 : (v.key === 'hour' ? 0.25 : 0));
+      var a = (v.key === centre ? 0.24 : (v.cure ? 0.15 : 0.18)) * n, pan = v.key === centre ? 0 : (v.key === 'year' ? -0.25 : (v.key === 'hour' ? 0.25 : 0));
       var gl = a * (pan > 0 ? 1 - 2 * pan : 1), gr = a * (pan < 0 ? 1 + 2 * pan : 1), bt = beatOf[v.key] || 0;
       if (bt) tones.push({ f: v.f, gl: gl, gr: 0, t0: 0, t1: dur, fade: EDGE }, { f: v.f + bt, gl: 0, gr: gr, t0: 0, t1: dur, fade: EDGE });
       else tones.push({ f: v.f, gl: gl, gr: gr, t0: 0, t1: dur, fade: EDGE });
     });
-    return { title: 'Four-voice concert', dur: dur, tones: tones };
+    return { title: nc ? 'Concert with ' + (nc > 1 ? nc + ' cures' : 'cure') : 'Four-voice concert', dur: dur, tones: tones };
   }
 
   // ---- UI -------------------------------------------------------------------------------------
@@ -207,12 +269,14 @@
              vol: (parseInt(($('xa-vol') || {}).value, 10) || 25) / 100, centre: (c === 'auto' || !_R || !_R.by[c]) ? (_R ? _R.centre : 'day') : c };
   }
   // automatic: every pillar by its Period (rhythm); a chosen beat: that beat on the centre only
-  function beatMap(o) { if (o.auto) return rhythm(_R, o.centre).beatOf; var m = {}; m[o.centre] = o.beat; return m; }
+  var _CU = null;
+  function selCures() { return _CU ? _CU.list.filter(function (c) { return _cureSel[c.hex]; }) : []; }
+  function beatMap(o) { if (o.auto) return rhythmCured(_R, o.centre, selCures(), _CU).beatOf; var m = {}; m[o.centre] = o.beat; return m; }
   function sess(kind, arg) {
     if (!_R) return null; var o = opt();
     var bo = beatMap(o);
     if (kind === 'A') return sessA(_R, o.centre, bo[o.centre] || 10, o.min);
-    if (kind === 'B') return sessB(_R, o.centre, bo, o.min);
+    if (kind === 'B') return sessB(withCures(_R, selCures()), o.centre, bo, o.min);
     if (kind === 'P') return _R.by[arg] ? sessA(_R, arg, o.auto ? (bo[arg] || 10) : o.beat, o.min) : null;   // one pillar alone
     if (kind === 'D') { var p = String(arg).split('+'); return sessDirect(_R, p[0], p[1], o.min); }
     return null;
@@ -243,6 +307,11 @@
     var R = build(d, t, lon, utc, dst);
     if (!R.ok) { _R = null; out.innerHTML = '<div style="color:#c0392b;font-size:12px;">' + esc(R.error) + '</div>'; return; }
     R.title = per ? per.name : d + (t ? ' ' + t : ''); _R = R;
+    // cures: birth charts only; the choice is dropped when the chart changes
+    var ck = (per ? per.name : '') + '|' + R.voices.map(function (v) { return v.gz; }).join('');
+    if (ck !== _cureKey) { _cureKey = ck; _cureSel = {}; }
+    _CU = per ? cures(R) : null;
+    var SEL = selCures(), RX = withCures(R, SEL);
 
     // beat selector follows the date
     var B = beats(R), bs = $('xa-beat'), prev = keepBeat && bs ? bs.value : '';
@@ -250,7 +319,7 @@
       bs.innerHTML = '<option value="auto">Automatic · from the Periods of the pillars</option>' + B.list.map(function (b) { return '<option value="' + b.hz + '">' + esc(b.label) + '</option>'; }).join('');
       bs.value = (prev && B.list.some(function (b) { return String(b.hz) === prev; })) ? prev : 'auto';
     }
-    var o = opt(), c = R.by[o.centre], RH = rhythm(R, o.centre), BO = beatMap(o), cb = BO[o.centre] || 10;
+    var o = opt(), c = R.by[o.centre], RH = rhythmCured(R, o.centre, SEL, _CU), BO = beatMap(o), cb = BO[o.centre] || 10;
 
     var btn = 'border:1px solid #9fa8da;background:#fff;border-radius:6px;font-size:12px;padding:3px 8px;cursor:pointer;margin:2px;';
     var pb = function (kind, arg) { var q = arg ? ",'" + arg + "'" : ''; return '<button style="' + btn + '" onclick="xkdgAudioPlay(\'' + kind + '\'' + q + ')">▶ Play</button>'
@@ -284,13 +353,13 @@
     h += '</table></div>';
 
     // the chord
-    var pr = pairs(R), rough = pr.filter(function (p) { return !p.iv.ok; });
-    var ch = para('Notes together: <b>' + R.voices.map(function (v) { return v.note; }).join(' · ') + '</b>. '
+    var pr = pairs(RX), rough = pr.filter(function (p) { return !p.iv.ok; });
+    var ch = para('Notes together: <b>' + RX.voices.map(function (v) { return v.note; }).join(' · ') + '</b>. '
       + (rough.length ? '<span style="color:#b71c1c;">' + rough.length + ' of ' + pr.length + ' pairs are a major second (two neighbouring notes: rough beating, acoustic tension).</span>'
                       : '<span style="color:#2e7d32;">No rough interval: only unisons, octaves, fifths / fourths and minor thirds.</span>')
       + (R.setting.known && !R.setting.complete ? ' <span style="color:#bf360c;">The notes may agree, but the setting is not complete.</span>' : ''));
     ch += pr.map(function (p) {
-      return '<div style="font-size:12.5px;line-height:1.4;margin:3px 0;' + (p.iv.ok ? '' : 'color:#b71c1c;') + '">' + LBL[p.a.key] + ' ' + p.a.note + ' + ' + LBL[p.b.key] + ' ' + p.b.note
+      return '<div style="font-size:12.5px;line-height:1.4;margin:3px 0;' + (p.iv.ok ? '' : 'color:#b71c1c;') + '">' + lab(p.a) + ' ' + p.a.note + ' + ' + lab(p.b) + ' ' + p.b.note
         + ' → <b>' + p.iv.name + '</b>' + (p.rel ? ' · ' + p.rel : (p.iv.ok ? '' : ' · ' + p.a.el + ' against ' + p.b.el + (R.blood ? ', same family but no relation between the two Element numbers' : ', no XKDG relation'))) + '</div>';
     }).join('');
     if (R.items.length) ch += para('<span style="color:#555;">XKDG reading of the date: ' + R.items.map(esc).join(' · ') + '</span>');
@@ -303,12 +372,37 @@
       RH.groups.forEach(function (g) {
         bt += para('<span style="color:#2e7d32;"><b>' + g.keys.map(function (k) { return LBL[k] + ' ' + R.by[k].per; }).join(' · ') + '</b> → ' + g.why + ': they pulse together, in phase, at <b>' + g.beat + ' Hz</b>.</span>');
       });
-      RH.out.forEach(function (k) {
+      RH.left.forEach(function (k) {
         bt += para('<span style="color:#bf360c;"><b>' + LBL[k] + ' ' + R.by[k].per + '</b> does not integrate: it keeps its own pulse of <b>' + R.by[k].per + ' Hz</b> — a slight rhythmic dissonance against the others.</span>');
       });
-      if (!RH.groups.length) bt += para('No relation between the Periods: only the centre (' + LBL[o.centre] + ') pulses, at 10 Hz.');
+      if (!RH.groups.length && !SEL.length) bt += para('No relation between the Periods: only the centre (' + LBL[o.centre] + ') pulses, at 10 Hz.');
+      RH.joined.forEach(function (j) {
+        bt += para('<span style="color:#1b5e20;">🌿 With the cure <b>' + j.by.hex + ' ' + esc((typeof HEX_NAMES !== 'undefined' && HEX_NAMES[j.by.hex]) || '') + '</b> (Period ' + j.by[BEAT_FROM] + '), <b>' + LBL[j.key] + ' ' + R.by[j.key].per
+          + '</b> joins the others and pulses in phase at <b>' + RH.mainBeat + ' Hz</b>.</span>');
+      });
+      if (SEL.length && RH.whole) bt += para('<b style="color:#1b5e20;">✓ With the chosen cure' + (SEL.length > 1 ? 's' : '') + ' the whole chart pulses in phase at ' + RH.mainBeat + ' Hz.</b>');
     } else bt += para('Chosen beat: <b>' + o.beat + ' Hz</b> on the centre only (selector above). "Automatic" lets every pillar pulse by its Period.');
     h += box('🥁 The beat (from the Periods)', bt, true);
+
+    // cures (birth charts)
+    if (_CU) {
+      var cu = '';
+      if (_CU.none) cu = para(esc(_CU.none));
+      else if (!_CU.list.length) cu = para('No cure hexagram found for this chart.');
+      else {
+        cu += para('Isolated in this chart: <b>' + _CU.iso.map(function (x) { return LBL[x.pillar] + ' ' + (x.f === 'qi' ? 'Element ' : 'Period ') + x.value; }).join(' · ')
+          + '</b>. The hexagrams below are the cures the app finds for it (Person view). Tap one or more: each becomes a voice of the chord, and a pillar it reaches on the Periods pulses in phase with the others.');
+        cu += '<div style="margin:4px 0;">' + _CU.list.map(function (c) {
+          var on = !!_cureSel[c.hex], nm = (typeof HEX_NAMES !== 'undefined' && HEX_NAMES[c.hex]) || '';
+          return '<button onclick="xkdgAudioCure(' + c.hex + ')" title="' + (c.kind === 'family' ? 'Family cure' + (c.family ? ': ' + esc(c.family.join(', ')) : '') : 'Main cure') + (c.voidW ? ' — void warning' : '') + '" style="margin:2px 4px 2px 0;padding:4px 9px;border-radius:14px;font-size:12px;cursor:pointer;border:1.5px solid #2e7d32;'
+            + (on ? 'background:#2e7d32;color:#fff;font-weight:bold;' : 'background:#fff;color:#1b5e20;') + '">' + (on ? '✓ ' : '') + c.hex + ' ' + esc(nm) + ' · El ' + c.qi + ' · Per ' + c.yun + (c.kind === 'family' ? ' ★' : '') + (c.harm ? ' ✦' : '') + (c.voidW ? ' ⚠' : '') + '</button>';
+        }).join('') + '</div>';
+        cu += '<div style="font-size:11px;color:#777;">★ family cure · ✦ brings two settings to one · ⚠ void on the cure (see the Person view).</div>';
+        if (SEL.length) cu += para('Chosen: ' + SEL.map(function (c) { var v = cureVoice(c); return '<b>' + c.hex + ' ' + esc(v.name) + '</b> → ' + v.el + ' ' + v.note + ' ' + hz(v.f) + ' Hz'; }).join(' · ')
+          + '. Listen with <b>Mode B</b> below.') + '<button style="' + btn + '" onclick="xkdgAudioCure(0)">Clear the cures</button>';
+      }
+      h += box('🌿 Cures', cu, true);
+    }
 
     // Mode A
     var a = para('<b>Mode A — quick 2-channel binaural.</b> The centre (' + LBL[o.centre] + ', ' + c.hex + ' ' + esc(c.name) + ') is the carrier on the left ear; the right ear adds the beat: '
@@ -320,9 +414,9 @@
       a += para('<b>Direct resonance ' + LBL[o.centre] + ' + ' + LBL[v.key] + ':</b> Left ' + hz(lo) + ' Hz / Right ' + hz(hi) + ' Hz — the natural gap between the two notes is a ' + hz(df) + ' Hz beat.') + pb('D', o.centre + '+' + v.key);
     });
     // Mode B
-    var b = para('<b>Mode B — four-voice "concert".</b> ' + R.voices.map(function (v) { return LBL[v.key] + ' ' + hz(v.f) + ' Hz'; }).join(' · ')
+    var b = para('<b>Mode B — ' + (SEL.length ? 'the "concert" with the cure' + (SEL.length > 1 ? 's' : '') : 'four-voice "concert"') + '.</b> ' + RX.voices.map(function (v) { return lab(v) + ' ' + hz(v.f) + ' Hz'; }).join(' · ')
       + '. Pure sine voices at low level; the ' + LBL[o.centre] + ' in the centre and slightly louder, Year 25% left, Hour 25% right. '
-      + (o.auto ? 'Each voice pulses as described in "The beat": ' + R.voices.map(function (v) { return LBL[v.key] + ' ' + (BO[v.key] ? BO[v.key] + ' Hz' : 'steady'); }).join(' · ') + '.'
+      + (o.auto ? 'Each voice pulses as described in "The beat": ' + RX.voices.map(function (v) { return lab(v) + ' ' + (BO[v.key] ? BO[v.key] + ' Hz' : 'steady'); }).join(' · ') + '.'
                 : 'The ' + o.beat + ' Hz beat runs only on the ' + LBL[o.centre] + ' voice.')) + pb('B');
     h += box('🎧 Listen', a + b, true);
 
@@ -388,8 +482,9 @@
   window.openXkdgAudioFor = function (at) { open(at || null); };
   window.xkdgAudioClose = close;
   window.xkdgAudioCompute = function (keep) { compute(!!keep); };
+  window.xkdgAudioCure = function (hex) { if (!hex) _cureSel = {}; else _cureSel[hex] = !_cureSel[hex]; compute(true); };
   window.xkdgAudioPlay = doPlay;
   window.xkdgAudioSave = doSave;
   window.xkdgAudioStop = stop;
-  window.XKDGAudio = { build: build, fromPillars: fromPillars, pairs: pairs, beats: beats, sessA: sessA, sessB: sessB, rhythm: rhythm };
+  window.XKDGAudio = { build: build, fromPillars: fromPillars, pairs: pairs, beats: beats, sessA: sessA, sessB: sessB, rhythm: rhythm, cures: cures, rhythmCured: rhythmCured };
 })();
