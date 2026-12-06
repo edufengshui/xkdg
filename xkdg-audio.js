@@ -70,6 +70,11 @@
     if (keys.length === 4) {
       try { var an = analyzeXkdg(res); blood = !!(an && an.sameFamily); items = (an && an.items || []).map(function (it) { return it && it.text; }).filter(Boolean); } catch (e) {}
     }
+    // Edu 06/12/2026: a date is positive only if ALL the pillars take part in the setting, on the Elements or on the
+    // Periods (or as one family). The whole-network verdicts of analyzeXkdg, as in xkdgHourFourPillarBond.
+    var modes = items.filter(function (t) { return /^(Pure Qi|Pure Hetu|Hetu|Pure Adding|Adding)( Elements| Periods)?$/.test(t) || t === 'Two-Family Bond'; });
+    if (blood) modes.unshift('Blood Link');
+    var setting = { known: keys.length === 4, complete: modes.length > 0, modes: modes };
     var fams = keys.map(function (k) { return getJiaZiFamiliesByHex(res[k].stem, res[k].branch, res[k].hex) || []; });
     if (blood) family = (fams[0] || []).filter(function (f) { return fams.every(function (a) { return a.indexOf(f) >= 0; }); })[0] || null;
 
@@ -89,7 +94,7 @@
     // centre: Parent of the Blood Link (Month first, as the guide's example, then Day, Year, Hour), else the Day
     var centre = 'day';
     if (blood) { var pp = ['month', 'day', 'year', 'hour'].filter(function (k) { return by[k] && by[k].role === 'P'; }); if (pp.length) centre = pp[0]; }
-    return { ok: true, P: P, voices: voices, by: by, blood: blood, family: family, items: items, centre: centre };
+    return { ok: true, P: P, voices: voices, by: by, blood: blood, family: family, items: items, centre: centre, setting: setting };
   }
 
   // ---- the chord: every pair of voices ------------------------------------------------------
@@ -120,7 +125,7 @@
     var per = v.map(function (x) { return x.per; });
     var sum10 = false, pure = per.every(function (p) { return p === per[0]; });
     for (i = 0; i < v.length; i++) for (j = i + 1; j < v.length; j++) if (per[i] + per[j] === 10) sum10 = true;
-    add(10, 'Alpha 10 Hz · default' + (sum10 ? ' — Periods of this date sum to 10' : ', balanced dates'));
+    add(10, 'Alpha 10 Hz · default');
     add(7.83, 'Theta 7.83 Hz · meditation, grounding');
     var ht = function (arr, what) {
       for (i = 0; i < arr.length; i++) for (j = i + 1; j < arr.length; j++) if (hetu(arr[i], arr[j])) {
@@ -228,7 +233,12 @@
     var h = '<div style="text-align:center;font-size:13px;color:#555;margin:2px 0 8px;">' + esc(R.title) + (per ? ' · birth chart' : '') + '</div>';
     if (R.blood) h += '<div style="background:#fffb00;border-radius:6px;padding:5px 8px;font-size:13px;font-weight:bold;margin-bottom:6px;">Blood Link' + (R.family ? ' · ' + esc(R.family) + ' family' : '')
       + ' — the Parent (' + LBL[R.centre] + ') is the centre of the chord.</div>';
-    else if (R.voices.length < 4) h += para('<span style="color:#999;">No hour given: three voices (Year, Month, Day). Add the time for the Hour pillar and the Blood Link check.</span>');
+    if (R.setting.known && R.setting.complete && !R.blood) h += '<div style="background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;border-radius:6px;padding:5px 8px;font-size:13px;font-weight:bold;margin-bottom:6px;">'
+      + '✓ Complete setting: ' + R.setting.modes.map(esc).join(' · ') + ' — all four pillars take part.</div>';
+    if (R.setting.known && !R.setting.complete) h += '<div style="background:#fff3e0;border:1px solid #e65100;color:#bf360c;border-radius:6px;padding:6px 8px;font-size:12.5px;line-height:1.4;margin-bottom:6px;">'
+      + '<b>⚠ No complete assonance.</b> Not all four pillars take part in one setting, neither on the Elements nor on the Periods: this is not a positive XKDG date. '
+      + 'It can still be played, but single pairs that agree (below) do not make the date.</div>';
+    if (!R.blood && R.voices.length < 4) h += para('<span style="color:#999;">No hour given: three voices (Year, Month, Day). Add the time for the Hour pillar and the Blood Link check.</span>');
     h += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;"><tr><th ' + th + '>Pillar</th><th ' + th + '>Hexagram</th><th ' + th + '>Element</th><th ' + th + '>Period</th><th ' + th + '>Note · frequency</th><th ' + th + '>In the chord</th><th ' + th + '>Alone</th></tr>';
     ['hour', 'day', 'month', 'year'].forEach(function (k) {
       var v = R.by[k]; if (!v) return;
@@ -244,7 +254,8 @@
     var pr = pairs(R), rough = pr.filter(function (p) { return !p.iv.ok; });
     var ch = para('Notes together: <b>' + R.voices.map(function (v) { return v.note; }).join(' · ') + '</b>. '
       + (rough.length ? '<span style="color:#b71c1c;">' + rough.length + ' of ' + pr.length + ' pairs are a major second (two neighbouring notes: rough beating, acoustic tension).</span>'
-                      : '<span style="color:#2e7d32;">No dissonance: only unisons, octaves, fifths / fourths and minor thirds.</span>'));
+                      : '<span style="color:#2e7d32;">No rough interval: only unisons, octaves, fifths / fourths and minor thirds.</span>')
+      + (R.setting.known && !R.setting.complete ? ' <span style="color:#bf360c;">The notes may agree, but the setting is not complete.</span>' : ''));
     ch += pr.map(function (p) {
       return '<div style="font-size:12.5px;line-height:1.4;margin:3px 0;' + (p.iv.ok ? '' : 'color:#b71c1c;') + '">' + LBL[p.a.key] + ' ' + p.a.note + ' + ' + LBL[p.b.key] + ' ' + p.b.note
         + ' → <b>' + p.iv.name + '</b>' + (p.rel ? ' · ' + p.rel : (p.iv.ok ? '' : ' · ' + p.a.el + ' against ' + p.b.el + (R.blood ? ', same family but no relation between the two Element numbers' : ', no XKDG relation'))) + '</div>';
@@ -254,7 +265,7 @@
 
     // the beat
     var bt = para('Periods: <b>' + ['hour', 'day', 'month', 'year'].filter(function (k) { return R.by[k]; }).map(function (k) { return LBL[k] + ' ' + R.by[k].per; }).join(' · ') + '</b>.'
-      + (B.pure ? ' Pure Period: all the channels pulse in phase on the same beat.' : '') + (B.sum10 ? ' A Sum to 10 → 10 Hz Alpha.' : '')
+      + (B.pure ? ' Pure Period: all the channels pulse in phase on the same beat.' : '')
       + ' Chosen beat: <b>' + o.beat + ' Hz</b> (selector above).');
     h += box('🥁 The beat (from the Periods)', bt, true);
 
