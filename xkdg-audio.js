@@ -236,8 +236,9 @@
     if (R.setting.known && R.setting.complete && !R.blood) h += '<div style="background:#e8f5e9;border:1px solid #2e7d32;color:#1b5e20;border-radius:6px;padding:5px 8px;font-size:13px;font-weight:bold;margin-bottom:6px;">'
       + '✓ Complete setting: ' + R.setting.modes.map(esc).join(' · ') + ' — all four pillars take part.</div>';
     if (R.setting.known && !R.setting.complete) h += '<div style="background:#fff3e0;border:1px solid #e65100;color:#bf360c;border-radius:6px;padding:6px 8px;font-size:12.5px;line-height:1.4;margin-bottom:6px;">'
-      + '<b>⚠ No complete assonance.</b> Not all four pillars take part in one setting, neither on the Elements nor on the Periods: this is not a positive XKDG date. '
-      + 'It can still be played, but single pairs that agree (below) do not make the date.</div>';
+      + (per ? '<b>⚠ No complete assonance.</b> The four pillars of this chart do not form one complete setting, neither on the Elements nor on the Periods, as is usual for a birth chart: the chord is played as it is.</div>'
+             : '<b>⚠ No complete assonance.</b> Not all four pillars take part in one setting, neither on the Elements nor on the Periods: this is not a positive XKDG date. '
+      + 'It can still be played, but single pairs that agree (below) do not make the date.</div>');
     if (!R.blood && R.voices.length < 4) h += para('<span style="color:#999;">No hour given: three voices (Year, Month, Day). Add the time for the Hour pillar and the Blood Link check.</span>');
     h += '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;"><tr><th ' + th + '>Pillar</th><th ' + th + '>Hexagram</th><th ' + th + '>Element</th><th ' + th + '>Period</th><th ' + th + '>Note · frequency</th><th ' + th + '>In the chord</th><th ' + th + '>Alone</th></tr>';
     ['hour', 'day', 'month', 'year'].forEach(function (k) {
@@ -261,7 +262,7 @@
         + ' → <b>' + p.iv.name + '</b>' + (p.rel ? ' · ' + p.rel : (p.iv.ok ? '' : ' · ' + p.a.el + ' against ' + p.b.el + (R.blood ? ', same family but no relation between the two Element numbers' : ', no XKDG relation'))) + '</div>';
     }).join('');
     if (R.items.length) ch += para('<span style="color:#555;">XKDG reading of the date: ' + R.items.map(esc).join(' · ') + '</span>');
-    h += box('🎼 The chord of the date', ch, true);
+    h += box(per ? '🎼 The chord of the birth chart' : '🎼 The chord of the date', ch, true);
 
     // the beat
     var bt = para('Periods: <b>' + ['hour', 'day', 'month', 'year'].filter(function (k) { return R.by[k]; }).map(function (k) { return LBL[k] + ' ' + R.by[k].per; }).join(' · ') + '</b>.'
@@ -283,7 +284,7 @@
       + '. Pure sine voices at low level; the ' + LBL[o.centre] + ' in the centre and slightly louder, Year 25% left, Hour 25% right; the ' + o.beat + ' Hz beat runs only on the ' + LBL[o.centre] + ' voice.') + pb('B');
     h += box('🎧 Listen', a + b, true);
 
-    var r = para('<b>Stereo headphones</b>, comfortable volume, 15–20 minutes, preferably before the chosen date is activated.');
+    var r = para('<b>Stereo headphones</b>, comfortable volume, 15–20 minutes' + (per ? '.' : ', preferably before the chosen date is activated.'));
     r += para('<b>On iPhone</b> the live player stops when the screen locks: use ⬇ WAV and play the file.');
     r += para('<span style="color:#b71c1c;">Listening is a traditional tool of attunement and awareness; it does not replace medical advice. Do not use while driving.</span>');
     h += box('ℹ️ Practical rules', r, false);
