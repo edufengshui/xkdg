@@ -20,6 +20,7 @@
  *
  * Hexagrams, dual Jia Zi, families and the Blood Link verdict come from app-bazi.js; the sound
  * engine (live Web Audio + on-device WAV) is nayin-audio.js. Edu only: xkdgNayinAllowed().
+ * A saved person can be chosen instead of a date: the XKDG chord of the birth chart (Edu 06/12/2026).
  * Charts -> "♫ XKDG Frequencies" · Date Selection results -> ♫.  openXkdgAudio() / openXkdgAudioFor({date,time})
  */
 (function () {
@@ -164,6 +165,7 @@
   // ---- UI -------------------------------------------------------------------------------------
   var _R = null;
   function eng() { return window.XKDGNayinAudio; }
+  function people() { try { return eng().people() || []; } catch (e) { return []; } }
   function opt() {
     var c = ($('xa-centre') || {}).value || 'auto';
     return { beat: parseFloat(($('xa-beat') || {}).value) || 10, min: parseInt(($('xa-min') || {}).value, 10) || 20,
@@ -193,12 +195,16 @@
 
   function compute(keepBeat) {
     var out = $('xa-out'); if (!out) return;
-    var d = ($('xa-date') || {}).value, t = ($('xa-time') || {}).value;
+    var d = ($('xa-date') || {}).value, t = ($('xa-time') || {}).value, who = ($('xa-who') || {}).value || '';
     var lon = parseFloat(($('longitude') || {}).value), utc = parseFloat(($('utc-offset') || {}).value), dst = false;
     try { dst = (typeof _dstOn !== 'undefined') ? !!_dstOn : !!window._dstOn; } catch (e) {}
+    // A saved person: the birth date, hour and birth place of the person (same list as the Na Yin window).
+    var per = who ? people().filter(function (x) { return x.name === who; })[0] : null;
+    if (per) { d = per.date; t = per.time; lon = per.lon; utc = per.utc; dst = per.dst; }
+    var dr = $('xa-date-row'); if (dr) dr.style.display = per ? 'none' : '';
     var R = build(d, t, lon, utc, dst);
     if (!R.ok) { _R = null; out.innerHTML = '<div style="color:#c0392b;font-size:12px;">' + esc(R.error) + '</div>'; return; }
-    R.title = d + (t ? ' ' + t : ''); _R = R;
+    R.title = per ? per.name : d + (t ? ' ' + t : ''); _R = R;
 
     // beat selector follows the date
     var B = beats(R), bs = $('xa-beat'), prev = keepBeat && bs ? bs.value : '';
@@ -219,7 +225,7 @@
         + '<summary style="cursor:pointer;font-weight:bold;color:#283593;font-size:13px;">' + ttl + '</summary>' + body + '</details>';
     };
 
-    var h = '';
+    var h = '<div style="text-align:center;font-size:13px;color:#555;margin:2px 0 8px;">' + esc(R.title) + (per ? ' · birth chart' : '') + '</div>';
     if (R.blood) h += '<div style="background:#fffb00;border-radius:6px;padding:5px 8px;font-size:13px;font-weight:bold;margin-bottom:6px;">Blood Link' + (R.family ? ' · ' + esc(R.family) + ' family' : '')
       + ' — the Parent (' + LBL[R.centre] + ') is the centre of the chord.</div>';
     else if (R.voices.length < 4) h += para('<span style="color:#999;">No hour given: three voices (Year, Month, Day). Add the time for the Hour pillar and the Blood Link check.</span>');
@@ -292,8 +298,9 @@
         +     '<button onclick="xkdgAudioClose()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888;line-height:1;">✕</button>'
         +   '</div>'
         +   '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;">'
-        +     '<input id="xa-date" type="date" onchange="xkdgAudioCompute()" style="' + sel + '"> '
-        +     '<input id="xa-time" type="time" onchange="xkdgAudioCompute()" style="' + sel + '" title="Gives the Hour pillar">'
+        +     '<select id="xa-who" onchange="xkdgAudioCompute()" style="' + sel + '"></select>'
+        +     '<span id="xa-date-row"><input id="xa-date" type="date" onchange="xkdgAudioCompute()" style="' + sel + '"> '
+        +     '<input id="xa-time" type="time" onchange="xkdgAudioCompute()" style="' + sel + '" title="Gives the Hour pillar"></span>'
         +     '<select id="xa-centre" onchange="xkdgAudioCompute(1)" style="' + sel + 'font-size:12px;"><option value="auto">Centre: automatic (Parent of a Blood Link, else Day)</option>'
         +       '<option value="day">Centre: Day</option><option value="month">Centre: Month</option></select>'
         +   '</div>'
@@ -313,6 +320,10 @@
     if (!d) { d = ($('date') || {}).value; t = ($('time') || {}).value || ''; }
     if (!d) { var n = new Date(); d = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
     $('xa-date').value = d; $('xa-time').value = t; $('xa-centre').value = 'auto';
+    // person selector: "A calendar date" first, then Person A / B and the saved people; a Date Selection result is always a date
+    var list = people(), ws = $('xa-who'), keep = (at && at.date) ? '' : ws.value;
+    ws.innerHTML = '<option value="">A calendar date</option>' + list.map(function (x) { return '<option value="' + esc(x.name) + '">Birth of ' + esc(x.name) + (x.time ? '' : ' (no hour)') + '</option>'; }).join('');
+    ws.value = (keep && list.some(function (x) { return x.name === keep; })) ? keep : '';
     ov.style.display = 'flex';
     compute();
   }

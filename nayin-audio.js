@@ -453,5 +453,5 @@
   window.nayinPlay = doPlay;
   window.nayinSave = doSave;
   window.nayinStop = stop;
-  window.XKDGNayinAudio = { pillar: pillar, pillarsOf: pillarsOf, balance: balance, sessionFor: sessionFor, wav: wav, play: play, stop: stop, isPlaying: function () { return !!_ac; } };
+  window.XKDGNayinAudio = { people: people, pillar: pillar, pillarsOf: pillarsOf, balance: balance, sessionFor: sessionFor, wav: wav, play: play, stop: stop, isPlaying: function () { return !!_ac; } };
 })();
