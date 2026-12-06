@@ -8,8 +8,8 @@
  *      1-6 Water = Yu (A), 2-7 Fire = Zhi (G), 3-8 Wood = Jue (E), 4-9 Metal = Shang (D);
  *  - octave by pillar: Year 2 (bass), Month 3 (centre), Day 3 (harmonic heart), Hour 4 (upper harmonic);
  *  - centre (binaural carrier): the Parent pillar of a Blood Link date, otherwise the Day (or the Month);
- *  - the PERIOD numbers give the beat: 10 Hz by default, 7.83 Hz for grounding, or a He Tu pair
- *    divided by 10 (4-9 -> 4.9 Hz, 3-8 -> 3.8 Hz or 38 Hz).
+ *  - the PERIOD numbers give the beat. Automatic (Edu): every pillar pulses by its Period, see rhythm().
+ *    By hand: 10 Hz, 7.83 Hz for grounding, or a He Tu pair divided by 10 (4-9 -> 4.9 Hz), on the centre only.
  *  - Mode A: 2-channel binaural on the centre. Mode B: four-voice "concert", Year 25% left,
  *    Hour 25% right, centre slightly louder and carrying the beat alone.
  *
@@ -139,6 +139,38 @@
     return { list: out, pure: pure, sum10: sum10 };
   }
 
+  // ---- the rhythm: every pillar pulses by its Period (Edu 06/12/2026) ---------------------------
+  // Pillars whose Periods are in relation (same number, He Tu, Sum to 5 / 10 / 15) form a group and pulse IN PHASE on
+  // one beat that reflects the relation: Sum to 15 -> 15 Hz, Sum to 10 -> 10 Hz, Sum to 5 -> 5 Hz, He Tu a-b -> a.b Hz,
+  // same Period only -> 10 Hz. A pillar that does not integrate keeps its own pulse, its Period number in Hz: a slight
+  // rhythmic dissonance against the group, on purpose. With no relation at all only the centre pulses, at 10 Hz.
+  // Edu's example: Year 9, Month 9, Day 6 -> Sum to 15 -> 15 Hz in phase; Hour 8 outside -> 8 Hz.
+  function rhythm(R, centre) {
+    var v = R.voices, n = v.length, par = v.map(function (_, i) { return i; }), edges = [], i, j;
+    var find = function (x) { while (par[x] !== x) x = par[x]; return x; };
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var a = v[i].per, b = v[j].per, t = a === b ? 'same' : hetu(a, b) ? 'hetu' : sumRel(a, b) ? 'sum' + sumRel(a, b) : '';
+      if (!t) continue;
+      edges.push({ i: i, j: j, t: t, lo: Math.min(a, b), hi: Math.max(a, b) }); par[find(i)] = find(j);
+    }
+    var comp = {}; v.forEach(function (x, k) { var r = find(k); (comp[r] = comp[r] || []).push(k); });
+    var groups = Object.keys(comp).map(function (r) { return comp[r]; }).filter(function (g) { return g.length > 1; }).map(function (g) {
+      var cnt = {}, he = null;
+      edges.forEach(function (e) { if (g.indexOf(e.i) < 0) return; cnt[e.t] = (cnt[e.t] || 0) + 1; if (e.t === 'hetu' && !he) he = e; });
+      var best = '', order = ['sum15', 'sum10', 'sum5', 'hetu'];
+      order.forEach(function (t) { if (cnt[t] && (!best || cnt[t] > cnt[best])) best = t; });
+      var beat = 10, why = 'same Period';
+      if (best === 'hetu') { beat = r2(he.lo + he.hi / 10); why = 'He Tu ' + he.lo + '–' + he.hi; }
+      else if (best) { beat = parseInt(best.slice(3), 10); why = 'Sum to ' + beat; }
+      return { keys: g.map(function (k) { return v[k].key; }), beat: beat, why: why };
+    });
+    groups.sort(function (x, y) { return y.keys.length - x.keys.length || (y.keys.indexOf(centre) >= 0) - (x.keys.indexOf(centre) >= 0); });
+    var beatOf = {}, out = [];
+    groups.forEach(function (g) { g.keys.forEach(function (k) { beatOf[k] = g.beat; }); });
+    v.forEach(function (x) { if (beatOf[x.key] == null) { if (groups.length) { beatOf[x.key] = x.per; out.push(x.key); } else beatOf[x.key] = x.key === centre ? 10 : 0; } });
+    return { groups: groups, out: out, beatOf: beatOf };
+  }
+
   // ---- sessions (tones for nayin-audio.js) ------------------------------------------------------
   var EDGE = 8;
   function sessA(R, centre, beat, min) {
@@ -152,17 +184,14 @@
              tones: [{ f: lo.f, ch: 'L', g: 1, t0: 0, t1: dur, fade: EDGE }, { f: hi.f, ch: 'R', g: 1, t0: 0, t1: dur, fade: EDGE }] };
   }
   // Four-voice concert: 0.18 per voice, centre 0.24, Year 25% left, Hour 25% right; the beat only on the centre.
-  function sessB(R, centre, beat, min) {
+  // beatOf: {pillar: Hz}; a voice with a beat is split on the two ears (left f, right f + beat), the others are plain.
+  function sessB(R, centre, beatOf, min) {
     var dur = min * 60, tones = [], n = 1 / (0.18 * (R.voices.length - 1) + 0.24);
     R.voices.forEach(function (v) {
-      var x = { f: v.f, t0: 0, t1: dur, fade: EDGE };
-      if (v.key === centre) {
-        tones.push({ f: v.f, ch: 'L', g: 0.24 * n, t0: 0, t1: dur, fade: EDGE }, { f: v.f + beat, ch: 'R', g: 0.24 * n, t0: 0, t1: dur, fade: EDGE });
-        return;
-      }
-      var a = 0.18 * n, pan = v.key === 'year' ? -0.25 : (v.key === 'hour' ? 0.25 : 0);
-      x.gl = a * (pan > 0 ? 1 - 2 * pan : 1); x.gr = a * (pan < 0 ? 1 + 2 * pan : 1);
-      tones.push(x);
+      var a = (v.key === centre ? 0.24 : 0.18) * n, pan = v.key === centre ? 0 : (v.key === 'year' ? -0.25 : (v.key === 'hour' ? 0.25 : 0));
+      var gl = a * (pan > 0 ? 1 - 2 * pan : 1), gr = a * (pan < 0 ? 1 + 2 * pan : 1), bt = beatOf[v.key] || 0;
+      if (bt) tones.push({ f: v.f, gl: gl, gr: 0, t0: 0, t1: dur, fade: EDGE }, { f: v.f + bt, gl: 0, gr: gr, t0: 0, t1: dur, fade: EDGE });
+      else tones.push({ f: v.f, gl: gl, gr: gr, t0: 0, t1: dur, fade: EDGE });
     });
     return { title: 'Four-voice concert', dur: dur, tones: tones };
   }
@@ -173,14 +202,18 @@
   function people() { try { return eng().people() || []; } catch (e) { return []; } }
   function opt() {
     var c = ($('xa-centre') || {}).value || 'auto';
-    return { beat: parseFloat(($('xa-beat') || {}).value) || 10, min: parseInt(($('xa-min') || {}).value, 10) || 20,
+    var bv = ($('xa-beat') || {}).value, auto = !bv || bv === 'auto';
+    return { auto: auto, beat: auto ? 10 : (parseFloat(bv) || 10), min: parseInt(($('xa-min') || {}).value, 10) || 20,
              vol: (parseInt(($('xa-vol') || {}).value, 10) || 25) / 100, centre: (c === 'auto' || !_R || !_R.by[c]) ? (_R ? _R.centre : 'day') : c };
   }
+  // automatic: every pillar by its Period (rhythm); a chosen beat: that beat on the centre only
+  function beatMap(o) { if (o.auto) return rhythm(_R, o.centre).beatOf; var m = {}; m[o.centre] = o.beat; return m; }
   function sess(kind, arg) {
     if (!_R) return null; var o = opt();
-    if (kind === 'A') return sessA(_R, o.centre, o.beat, o.min);
-    if (kind === 'B') return sessB(_R, o.centre, o.beat, o.min);
-    if (kind === 'P') return _R.by[arg] ? sessA(_R, arg, o.beat, o.min) : null;   // one pillar alone
+    var bo = beatMap(o);
+    if (kind === 'A') return sessA(_R, o.centre, bo[o.centre] || 10, o.min);
+    if (kind === 'B') return sessB(_R, o.centre, bo, o.min);
+    if (kind === 'P') return _R.by[arg] ? sessA(_R, arg, o.auto ? (bo[arg] || 10) : o.beat, o.min) : null;   // one pillar alone
     if (kind === 'D') { var p = String(arg).split('+'); return sessDirect(_R, p[0], p[1], o.min); }
     return null;
   }
@@ -214,10 +247,10 @@
     // beat selector follows the date
     var B = beats(R), bs = $('xa-beat'), prev = keepBeat && bs ? bs.value : '';
     if (bs) {
-      bs.innerHTML = B.list.map(function (b) { return '<option value="' + b.hz + '">' + esc(b.label) + '</option>'; }).join('');
-      if (prev && B.list.some(function (b) { return String(b.hz) === prev; })) bs.value = prev;
+      bs.innerHTML = '<option value="auto">Automatic · from the Periods of the pillars</option>' + B.list.map(function (b) { return '<option value="' + b.hz + '">' + esc(b.label) + '</option>'; }).join('');
+      bs.value = (prev && B.list.some(function (b) { return String(b.hz) === prev; })) ? prev : 'auto';
     }
-    var o = opt(), c = R.by[o.centre];
+    var o = opt(), c = R.by[o.centre], RH = rhythm(R, o.centre), BO = beatMap(o), cb = BO[o.centre] || 10;
 
     var btn = 'border:1px solid #9fa8da;background:#fff;border-radius:6px;font-size:12px;padding:3px 8px;cursor:pointer;margin:2px;';
     var pb = function (kind, arg) { var q = arg ? ",'" + arg + "'" : ''; return '<button style="' + btn + '" onclick="xkdgAudioPlay(\'' + kind + '\'' + q + ')">▶ Play</button>'
@@ -265,13 +298,21 @@
 
     // the beat
     var bt = para('Periods: <b>' + ['hour', 'day', 'month', 'year'].filter(function (k) { return R.by[k]; }).map(function (k) { return LBL[k] + ' ' + R.by[k].per; }).join(' · ') + '</b>.'
-      + (B.pure ? ' Pure Period: all the channels pulse in phase on the same beat.' : '')
-      + ' Chosen beat: <b>' + o.beat + ' Hz</b> (selector above).');
+      + (B.pure ? ' Pure Period: all the voices pulse in phase on the same beat.' : ''));
+    if (o.auto) {
+      RH.groups.forEach(function (g) {
+        bt += para('<span style="color:#2e7d32;"><b>' + g.keys.map(function (k) { return LBL[k] + ' ' + R.by[k].per; }).join(' · ') + '</b> → ' + g.why + ': they pulse together, in phase, at <b>' + g.beat + ' Hz</b>.</span>');
+      });
+      RH.out.forEach(function (k) {
+        bt += para('<span style="color:#bf360c;"><b>' + LBL[k] + ' ' + R.by[k].per + '</b> does not integrate: it keeps its own pulse of <b>' + R.by[k].per + ' Hz</b> — a slight rhythmic dissonance against the others.</span>');
+      });
+      if (!RH.groups.length) bt += para('No relation between the Periods: only the centre (' + LBL[o.centre] + ') pulses, at 10 Hz.');
+    } else bt += para('Chosen beat: <b>' + o.beat + ' Hz</b> on the centre only (selector above). "Automatic" lets every pillar pulse by its Period.');
     h += box('🥁 The beat (from the Periods)', bt, true);
 
     // Mode A
     var a = para('<b>Mode A — quick 2-channel binaural.</b> The centre (' + LBL[o.centre] + ', ' + c.hex + ' ' + esc(c.name) + ') is the carrier on the left ear; the right ear adds the beat: '
-      + '<b>Left ' + hz(c.f) + ' Hz / Right ' + hz(c.f + o.beat) + ' Hz</b>.') + pb('A');
+      + '<b>Left ' + hz(c.f) + ' Hz / Right ' + hz(c.f + cb) + ' Hz</b> (' + cb + ' Hz beat).') + pb('A');
     R.voices.forEach(function (v) {
       if (v.key === o.centre) return; var df = Math.abs(v.f - c.f);
       if (df < 1 || df > 50) return;
@@ -280,7 +321,9 @@
     });
     // Mode B
     var b = para('<b>Mode B — four-voice "concert".</b> ' + R.voices.map(function (v) { return LBL[v.key] + ' ' + hz(v.f) + ' Hz'; }).join(' · ')
-      + '. Pure sine voices at low level; the ' + LBL[o.centre] + ' in the centre and slightly louder, Year 25% left, Hour 25% right; the ' + o.beat + ' Hz beat runs only on the ' + LBL[o.centre] + ' voice.') + pb('B');
+      + '. Pure sine voices at low level; the ' + LBL[o.centre] + ' in the centre and slightly louder, Year 25% left, Hour 25% right. '
+      + (o.auto ? 'Each voice pulses as described in "The beat": ' + R.voices.map(function (v) { return LBL[v.key] + ' ' + (BO[v.key] ? BO[v.key] + ' Hz' : 'steady'); }).join(' · ') + '.'
+                : 'The ' + o.beat + ' Hz beat runs only on the ' + LBL[o.centre] + ' voice.')) + pb('B');
     h += box('🎧 Listen', a + b, true);
 
     var r = para('<b>Stereo headphones</b>, comfortable volume, 15–20 minutes' + (per ? '.' : ', preferably before the chosen date is activated.'));
@@ -348,5 +391,5 @@
   window.xkdgAudioPlay = doPlay;
   window.xkdgAudioSave = doSave;
   window.xkdgAudioStop = stop;
-  window.XKDGAudio = { build: build, fromPillars: fromPillars, pairs: pairs, beats: beats, sessA: sessA, sessB: sessB };
+  window.XKDGAudio = { build: build, fromPillars: fromPillars, pairs: pairs, beats: beats, sessA: sessA, sessB: sessB, rhythm: rhythm };
 })();
