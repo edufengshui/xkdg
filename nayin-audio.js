@@ -193,7 +193,10 @@
     stop(); _stId = statusId || 'ny-status';
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) { alert('This browser cannot generate audio.'); return; }
-    var ac = new AC(); _ac = ac;
+    // 'playback' asks the browser for a large output buffer: steady tones need no low latency, and on phones the small
+    // default ('interactive') buffer underruns now and then, which is heard as crackles.
+    var ac; try { ac = new AC({ latencyHint: 'playback' }); } catch (e) { ac = new AC(); }
+    _ac = ac; try { if (ac.state === 'suspended' && ac.resume) ac.resume(); } catch (e) {}
     var master = ac.createGain(); master.gain.value = vol;
     var merger = ac.createChannelMerger(2); merger.connect(master); master.connect(ac.destination);
     var now = ac.currentTime + 0.1;
