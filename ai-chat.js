@@ -842,9 +842,12 @@
     try {
       if (!text) return [];
       var cur = getToolArea(), added = [];
+      // Edu 7/12/2026: «Ricarica piano per acquari e fontane» pulled Travel in: with a home-devices word in the question,
+      // «ricarica / recharge» means reloading the plan, not charging the car.
+      var textTravel = AREA_HINTS.home.test(text) ? String(text).replace(/ricaric\w*|\bre?charg\w*/gi, ' ') : text;
       AREA_ORDER.forEach(function (a) {
         if (a === cur || _extraAreas.indexOf(a) >= 0) return;
-        if ((AREA_HINTS[a] && AREA_HINTS[a].test(text)) || (a === 'birth' && _namesSavedPerson(text))) { _extraAreas.push(a); added.push(a); }
+        if ((AREA_HINTS[a] && AREA_HINTS[a].test(a === 'travel' ? textTravel : text)) || (a === 'birth' && _namesSavedPerson(text))) { _extraAreas.push(a); added.push(a); }
       });
       return added;
     } catch (e) { return []; }
@@ -7550,7 +7553,10 @@
         var j = s.getLunar().getNextJie(), so = j.getSolar();
         var ms = Date.UTC(so.getYear(), so.getMonth() - 1, so.getDay(), so.getHour() - 8, so.getMinute(), so.getSecond());
         if (ms > fromMs) return { ms: ms, name: j.getName() };
-        s = Solar.fromDate(new Date(ms + 3600000));
+        // On the DAY of a Jie, once its instant has passed, the library still answers with that same Jie (it compares
+        // days): one hour later was not enough and the plan fell back to 7 days (Edu 7/12/2026, the day of Daxue).
+        // Two days later is past any such day and far before the following Jie.
+        s = Solar.fromDate(new Date(ms + 2 * 86400000));
       }
     } catch (e) {}
     return null;

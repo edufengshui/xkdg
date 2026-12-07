@@ -577,7 +577,7 @@ function nextJie(fromMs) {
       const j = s.getLunar().getNextJie(), so = j.getSolar();
       const ms = Date.UTC(so.getYear(), so.getMonth() - 1, so.getDay(), so.getHour() - 8, so.getMinute(), so.getSecond());
       if (ms > fromMs) return { ms: ms, name: j.getName() };
-      s = Solar.fromDate(new Date(ms + 3600000));
+      s = Solar.fromDate(new Date(ms + 2 * 86400000)); // on the day of a Jie the library repeats that Jie: jump two days (7/12/2026)
     }
   } catch (e) {}
   return null;
