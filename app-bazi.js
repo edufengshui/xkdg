@@ -1118,7 +1118,7 @@ function xkdgMutualHelps(g, P, O, oname) {
         const c = { qi: q.qi, yun: q.yun, hex: q.hex, stem: q.stem, branch: q.branch };
         if (_xkdgRemedyKind(g, P, c, _xkdgIsolatedFamilies(g, P))) return;                       // already a cure
         if (['qi', 'yun'].some(f => g.dims[f].isolated.some(x => P[x.pillar] && P[x.pillar].hex === c.hex))) return;
-        const clash = kk => !!(c.branch && P[kk].branch && BRANCH_CLASHES[c.branch] === P[kk].branch);
+        const clash = kk => !!(c.branch && P[kk].branch && BRANCH_CLASHES[c.branch] === P[kk].branch) && !_xkdgCureSameFamily(c, P[kk]);
         const notes = [];
         ['qi', 'yun'].forEach(f => {
             const nm = f === 'qi' ? 'Element' : 'Period', nms = f === 'qi' ? 'Elements' : 'Periods', iso = g.dims[f].isolated;
@@ -1268,7 +1268,7 @@ function _xkdgRemedyKind(gaps, pillars, cand, isoFams) {
     const keys = ['hour', 'day', 'month', 'year'].filter(k => pillars[k] && pillars[k].qi != null);
     // Session 36 (Edu): the same hexagram as an ISOLATED natal pillar is never a cure (it is that pillar again).
     if (['qi', 'yun'].some(f => gaps.dims[f].isolated.some(x => pillars[x.pillar] && pillars[x.pillar].hex === cand.hex))) return null;
-    const clash = k => !!(cand.branch && pillars[k].branch && BRANCH_CLASHES[cand.branch] === pillars[k].branch);
+    const clash = k => !!(cand.branch && pillars[k].branch && BRANCH_CLASHES[cand.branch] === pillars[k].branch) && !_xkdgCureSameFamily(cand, pillars[k]);
     // B. two native parents of different families + the candidate is a child of both
     let ents = [];
     try { ents = _xkdgResolvedFamilyEntries({ stem: cand.stem, branch: cand.branch, hex: cand.hex }); } catch (e) {}
@@ -1307,6 +1307,15 @@ function _xkdgIsolatedFamilies(gaps, pillars) {
 }
 // The isolated pillars a cure really reaches: all of them for a main remedy, by shared family for
 // a family cure. Returns { covered:[{f, pillar, family}], left:[{f, pillar}] }.
+// Session 61 (Edu 7/12/2026): a cure and a natal pillar of the SAME family do not clash
+// ("Se Huan e giorno appartengono alla stessa famiglia non c'è scontro").
+function _xkdgCureSameFamily(c, p) {
+    try {
+        if (!c || !p) return false;
+        const fc = _xkdgResolvedFamilyEntries({ stem: c.stem, branch: c.branch, hex: c.hex }).map(e => e.family);
+        return _xkdgResolvedFamilyEntries(p).some(e => fc.indexOf(e.family) >= 0);
+    } catch (e) { return false; }
+}
 function _xkdgCureCovers(gaps, pillars, c) {
     const out = { covered: [], left: [] };
     let cf = [];
@@ -1873,7 +1882,7 @@ function renderPersonView() {
             }
             ['qi', 'yun'].forEach(f => {
                 const D = g.dims[f], nm = f === 'qi' ? 'Element' : 'Period', nms = f === 'qi' ? 'Elements' : 'Periods';
-                const clash = k => !!(c.branch && BRANCH_CLASHES[c.branch] === pp.P[k].branch);
+                const clash = k => !!(c.branch && BRANCH_CLASHES[c.branch] === pp.P[k].branch) && !_xkdgCureSameFamily(c, pp.P[k]);
                 if (D.isolated.length) {
                     const net = keys4.filter(k => !D.isolated.some(x => x.pillar === k));
                     const lang = _xkdgSettingLang(net.map(k => pp.P[k][f]));
