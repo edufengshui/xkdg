@@ -69,7 +69,7 @@
     var html = '';
     try {
       html = window.showQimenChart(iso, P.hour.charAt(0), P.hour.charAt(1), L.palace,
-        { mode: 'rotating', returnHtml: true, bjInstant: P.meta.beijing }) || '';
+        { mode: 'rotating', returnHtml: true, bjInstant: P.meta.beijing, voidRule: 'dipan' }) || '';
     } catch (e) { html = ''; }
     if (!html) return { ok: false, error: 'Chart renderer not available.' };
     html = html.replace(/Hour Rotating Chart/, 'Life chart');

@@ -3852,6 +3852,17 @@ function showQimenChart(isoDate, hGan, hZhi, highlightPalace, opts){
         var _BP = { '子':1, '丑':8, '寅':8, '卯':3, '辰':4, '巳':4, '午':9, '未':2, '申':2, '酉':7, '戌':6, '亥':6 };
         var _v1 = ((_b - _s + 10) % 12 + 12) % 12, _vs = [_B[_v1], _B[(_v1 + 1) % 12]];
         _voidTxt = _vs.join('');
+        // opts.voidRule 'dipan' (session 61, QMDJ Life chart, Edu 22/11 + 7/12/2026): a corner
+        // palace (two branches) is void only if its Di Pan stem has the polarity of the void
+        // branch (yin+yin, yang+yang); one-branch palaces are always void; no clash filling.
+        // Same rule as qmdj-life-reading.js, so the grey matches the written reading.
+        if (opts.voidRule === 'dipan') {
+          var _PN = { 1:1, 3:1, 7:1, 9:1 };
+          _vs.forEach(function (v) {
+            var pp = _BP[v], cd = chart.palaces[pp], st = cd && cd.diH;
+            if (_PN[pp] || (st && _S.indexOf(st) % 2 === _B.indexOf(v) % 2)) _voidPal[pp] = true;
+          });
+        } else
         _vs.forEach(function (v) { if (_B.indexOf(v) !== (_b + 6) % 12) _voidPal[_BP[v]] = true; });
       }
     }
