@@ -14,12 +14,17 @@
  *   - 日干支 = the TST day pillar.
  *
  * STATUS of 三傳 (九宗門 / Nine Rituals) — all nine implemented:
- *   VALIDATED against reference charts : 賊剋 (元首/重審), 比用, 遙剋 (蒿矢/彈射), 返吟-with-克.
+ *   VALIDATED against reference charts : 賊剋 (元首/重審), 比用, 遙剋 (蒿矢/彈射), 返吟-with-克,
+ *     涉害 depth counting (庚寅日/占時巳/月將未 → 辰午申, full match incl. generals & 旬空).
  *   RULE-COMPLETE, deterministic        : 昴星 (Hairy Head), 伏吟 (Hidden Hum), 返吟-no-克 (驛馬).
  *     Coded verbatim from the reference slides; no ambiguity, but not yet chart-confirmed.
- *   RULE-CODED, needsValidation:true    : 涉害 (depth-of-harm counting direction is school-
- *     dependent), 別責 (干合/三合 "in front" reading), 八專 ("count 3" inclusivity). One
- *     reference chart each will lock these.
+ *   RULE-CODED, needsValidation:true    : 涉害 孟/仲 tie-breaks (only when depth ties),
+ *     別責 (干合/三合 "in front" reading), 八專 ("count 3" inclusivity). One reference chart
+ *     each will lock these.
+ *
+ * 涉害 depth rule (validated): 从其本家起, 数至所临之处 — the upper spirit travels retrograde
+ *   from its OWN home palace to the palace it now sits on; count the palaces on that path that
+ *   克 it. Deepest harm wins. (Earlier bug: counted the long way round from seat back to home.)
  *
  * Pure data + functions; the instant→chart wrapper uses XKDGSolarTime / XKDGJieQiGMT if present.
  */
@@ -40,6 +45,10 @@
   var KE = { '木': '土', '土': '水', '水': '火', '火': '金', '金': '木' };
   function controls(a, b) { return KE[a] === b; }              // wuxing a 克 wuxing b
   function branchControls(x, y) { return controls(BRANCH_WUXING[x], BRANCH_WUXING[y]); }
+  // control test between the two halves of a lesson, honouring a stem bottom
+  function lessonElemBottom(L) { return L.elem || BRANCH_WUXING[L.bottom]; }
+  function lessonZei(L) { return controls(lessonElemBottom(L), BRANCH_WUXING[L.top]); }  // 下克上
+  function lessonKe(L)  { return controls(BRANCH_WUXING[L.top], lessonElemBottom(L)); }  // 上克下
 
   // 天干寄宮 (stem parking palace)
   var STEM_JIGONG = {
@@ -113,7 +122,10 @@
     var L = [];
     var b1 = STEM_JIGONG[dayStem];                 // 1課下 = 干寄宮
     var t1 = plates.heavenAbove(b1);               // 1課上
-    L.push({ top: t1, bottom: b1, base: 'stem' });
+    // The bottom of the 1st lesson IS the day stem. Its 五行 is the stem's own — NOT that of
+    // the palace it lodges in. 癸 is Water even though it parks in 丑 (Earth); using the palace
+    // element invents 賊/克 that are not there and corrupts the 三傳.
+    L.push({ top: t1, bottom: b1, base: 'stem', stem: dayStem, elem: stemWuXing(dayStem) });
     var t2 = plates.heavenAbove(t1);               // 2課: 下=1課上
     L.push({ top: t2, bottom: t1, base: 'stem' });
     var t3 = plates.heavenAbove(dayBranch);        // 3課下 = 日支
@@ -136,8 +148,8 @@
 
     var xiaKeShang = [], shangKeXia = [];
     lessons.forEach(function (L, i) {
-      if (branchControls(L.bottom, L.top)) xiaKeShang.push(i); // 下克上 (賊 / Zei)
-      if (branchControls(L.top, L.bottom)) shangKeXia.push(i); // 上克下 (克 / Ke)
+      if (lessonZei(L)) xiaKeShang.push(i);                   // 下克上 (賊 / Zei)
+      if (lessonKe(L)) shangKeXia.push(i);                    // 上克下 (克 / Ke)
     });
     var hasKe = xiaKeShang.length > 0 || shangKeXia.length > 0;
 
@@ -153,13 +165,15 @@
     }
 
     // 涉害深淺: harm depth = # earth cells that 克 the upper spirit on its way home (retrograde).
+    // 涉害深淺: 从其本家起, 数至所临之处 — the upper spirit travelled `steps` palaces retrograde
+    // from its own home to the palace it now sits on; count the palaces on that path that 克 it.
+    // (The home palace is the branch itself, so it can never 克 it — including it is harmless.)
     function harmDepth(i) {
-      var X = lessons[i].top, seat = lessons[i].bottom, home = bIdx(X), n = 0;
-      var p = bIdx(seat);
-      for (var step = 0; step < 12; step++) {
-        if (p === home) break;
+      var X = lessons[i].top, home = bIdx(X), seat = bIdx(lessons[i].bottom), n = 0;
+      var steps = ((home - seat) % 12 + 12) % 12;
+      for (var k = 1; k <= steps; k++) {
+        var p = ((home - k) % 12 + 12) % 12;
         if (branchControls(BRANCHES[p], X)) n++;
-        p = (p + 11) % 12; // retrograde
       }
       return n;
     }
@@ -172,15 +186,16 @@
       var pool = bi.length ? bi : set;
       var depths = pool.map(harmDepth), max = Math.max.apply(null, depths);
       var deep = pool.filter(function (i, k) { return depths[k] === max; });
-      var chosen = null;
+      var chosen = null, byTieBreak = false;
       if (deep.length === 1) chosen = deep[0];
       else {
         var meng = deep.filter(function (i) { return isMeng(lessons[i].bottom); });
         var zhong = deep.filter(function (i) { return isZhong(lessons[i].bottom); });
-        if (meng.length === 1) chosen = meng[0];
-        else if (meng.length === 0 && zhong.length === 1) chosen = zhong[0];
+        if (meng.length === 1) { chosen = meng[0]; byTieBreak = true; }
+        else if (meng.length === 0 && zhong.length === 1) { chosen = zhong[0]; byTieBreak = true; }
       }
-      if (chosen !== null) return flag(chosen, '涉害');
+      // depth-decided 涉害 is validated against a reference chart; the 孟/仲 tie-breaks are not yet.
+      if (chosen !== null) return byTieBreak ? flag(chosen, '涉害') : ok(chosen, '涉害');
       // last resort 涉害: yang→day-stem上神, yin→day-branch上神
       return flagThree('涉害', chain(dayYang ? ha(jigong) : ha(dayBranch)));
     }
@@ -271,7 +286,7 @@
     return result('昴星', false, { chu: eu('酉'), zhong: ha(jigong), mo: ha(dayBranch) }, null);
   }
 
-  // ---- 六親 (Six Relations) & 旬空 (Hour Void) --------------------------------
+  // ---- 六親 (Six Relations) & 旬空 (Day Void — from the DAY pillar) --------------------------------
   var SHENG = { '木': '火', '火': '土', '土': '金', '金': '水', '水': '木' }; // 生 generates
   // Relation of a branch to the day stem (day stem = "self").
   function sixRelation(dayStem, branch) {
@@ -335,9 +350,8 @@
     var trans = threeTransmissions(lessons, dayStem, dayBranch, plates);
     var generals = placeGenerals(dayStem, hourBranch, plates);
 
-    // 旬空 (Hour Void): from the HOUR pillar's 旬 (requires the hour stem).
-    var voidBranches = (hourStem != null)
-      ? xunKong(sIdx(hourStem), bIdx(hourBranch)) : null;
+    // 旬空 (Day Void): the two branches with no stem in the DAY pillar's 旬 (decade).
+    var voidBranches = xunKong(sIdx(dayStem), bIdx(dayBranch));
     function isVoid(b) { return voidBranches ? (voidBranches.indexOf(b) >= 0) : null; }
     function decorate(branch) {
       return { branch: branch, general: generals.generalOf(branch),
@@ -346,7 +360,7 @@
 
     var withGen = lessons.map(function (L) {
       return { top: decorate(L.top), bottom: L.bottom, base: L.base,
-               zei: branchControls(L.bottom, L.top), ke: branchControls(L.top, L.bottom) };
+               zei: lessonZei(L), ke: lessonKe(L), stem: L.stem || null };
     });
     var threeWithGen = null;
     if (trans.three) {
