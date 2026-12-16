@@ -1411,8 +1411,9 @@
         + ' · ' + g.m.b + ' ' + relTag(g.m.r) + ' ' + sgn(g.m.tot) + ' · ' + g.a.b + ' ' + relTag(g.a.r) + ' ' + sgn(g.a.tot) + ' · ' + g.c.b + ' ' + relTag(g.c.r) + ' ' + sgn(g.c.tot)
         + '<br>Luck ' + sgn(g.L.tot) + (g.warn.length ? ' <span style="color:#c62828;">⚠ ' + esc(g.warn.join('; ')) + '</span>' : '') + xkLine(g.date) + '</td></tr>';
       if (on) h += '<tr><td colspan="3" style="padding:4px 4px 10px;">' + mainBtns(g.date) + hexStrip(g.p, g.pers, false)
+        + '<details style="margin:2px 0;"><summary style="cursor:pointer;font-size:12px;color:#4527a0;font-weight:600;">Details · why this day</summary>'
         + (g.sell ? '<div style="font-size:12px;margin:2px 0 6px;color:' + (g.sell.lv ? '#2e7d32' : '#777') + ';">Selling · year and period ' + g.sell.level + (g.sell.why.length ? ': ' + esc(g.sell.why.join(' · ')) : '') + '</div>' : '')
-        + detail(chart, g) + '</td></tr>';
+        + detail(chart, g) + '</details></td></tr>';
     });
     out.innerHTML = h + '</table><div style="font-size:10px;color:#999;margin-top:6px;line-height:1.5;">Score = cycle line + moved line of the annual + line of the month in the monthly hexagram + day line in the block hexagram (primary) + half of the same line in the day hexagram (secondary) (relation for the purpose, time of the branch against year, month and day, line text) + the three Luck. '
       + 'Relations: ' + Object.keys(REL).map(function (k) { return k + ' ' + REL[k]; }).join(', ') + '. Fixed weights (Edu, 10/11/2026). Test on 30 new events (11/11/2026): the event day ranks like a random day, so read the texts, not only the score.</div>';
