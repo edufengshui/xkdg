@@ -1201,7 +1201,10 @@
     return '<div style="font-size:12px;color:#1565c0;line-height:1.5;">XKDG: ' + a.slice(0, 3).map(function (x, i) { return '<span style="white-space:nowrap;' + (i ? '' : 'background:#e3f2fd;border-radius:6px;padding:0 4px;') + '"><b>' + esc(xkName(x.lab)) + ' ' + xkSpan(x.time) + '</b> <span style="color:#555;">' + x.score + '</span>' + (x.ke ? ' <span style="color:#b8860b;">Ke+' + x.ke + '</span>' : '') + '</span>'; }).join(' · ') + (a.length > 3 ? ' · +' + (a.length - 3) + ' more' : '') + '</div>';
   }
   // the 15 best He Luo days; with ＋ XKDG only those that have a favourable XKDG hour
-  function xkBest(sorted) { var X = _st.res && _st.res.xk; return (X && X.by ? sorted.filter(function (g) { return (X.by[isoDay(g.date)] || []).length; }) : sorted).slice(0, 15); }
+  // The list of the best keeps only favourable days (Edu 16/12/2026, on a Windfall day «☯ −1 · no window»: «non dovrebbe essere
+  // listata questa data»): He Luo score above zero, and for the windfall a real level (not «no window»). «show all days» lists the rest.
+  function hlGood(g) { if (g.th) return g.adj > 0 && !(g.th.money && !g.th.money.lv); return !(g.tot <= 0); }
+  function xkBest(sorted) { var X = _st.res && _st.res.xk; return (X && X.by ? sorted.filter(function (g) { return (X.by[isoDay(g.date)] || []).length; }) : sorted).filter(hlGood).slice(0, 15); }
   function xkHead(n, days) {
     var X = _st.res && _st.res.xk; if (!X) return '';
     if (X.err) return '<div style="font-size:11px;color:#c62828;margin:2px 0;">＋ XKDG: ' + esc(X.err) + '. He Luo days only.</div>';
@@ -1228,7 +1231,7 @@
   }
   function listHead(n, m, what) {
     var B = 'font-size:11px;padding:3px 9px;border-radius:10px;border:1px solid #5e35b1;cursor:pointer;', on = 'background:#5e35b1;color:#fff;', off = 'background:#fff;color:#5e35b1;', d = _st.sort === 'date';
-    return '<div style="font-size:12px;color:#333;margin:4px 0;">' + (_st.all ? 'All ' + n + ' days' : 'Best ' + m + ' of ' + n + ' days') + ' · ' + what + ' · '
+    return '<div style="font-size:12px;color:#333;margin:4px 0;">' + (_st.all ? 'All ' + n + ' days' : m ? 'Best ' + m + ' of ' + n + ' days (favourable only)' : 'No favourable day among these ' + n) + ' · ' + what + ' · '
       + '<a href="javascript:void 0" onclick="xkdgHLDSAll()" style="color:#5e35b1;">' + (_st.all ? 'show the best' : 'show all days') + '</a></div>'
       + '<div style="display:flex;gap:6px;align-items:center;margin:2px 0 6px;font-size:11px;color:#666;">Order: <button onclick="xkdgHLDSSort(\'score\')" style="' + B + (d ? off : on) + '">🏆 By score</button>'
       + '<button onclick="xkdgHLDSSort(\'date\')" style="' + B + (d ? on : off) + '">📅 By date</button></div>';
