@@ -10550,13 +10550,31 @@ async function _xkdgLicenceRevive(lic) {
 // The Worker already answers with the licence name ("n" in LICENCES); it is kept in the stored licence.
 // To open He Luo to everybody later: return true here.
 const XKDG_HELUO_OWNERS = ['edu'];
-function xkdgHeluoAllowed() {
+// Students Edu has let in (16/12/2026): He Luo section + its Date Selection. The repo is public, so no names here:
+// each entry is xkdgNameKey() of the first word of the licence name ("n" in LICENCES).
+const XKDG_HELUO_GUESTS = ['a142fdbc'];
+function xkdgNameKey(name) {
+    const w = String(name || '').trim().toLowerCase().split(/\s+/)[0];
+    let h = 0x811c9dc5;
+    for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w.charCodeAt(i), 0x01000193) >>> 0;
+    return ('0000000' + h.toString(16)).slice(-8);
+}
+function _xkdgLicenceName() {
     try {
         const lic = JSON.parse(localStorage.getItem('xkdg_license') || 'null');
-        return !!(lic && lic.name && XKDG_HELUO_OWNERS.indexOf(String(lic.name).trim().toLowerCase()) >= 0);
-    } catch (e) { return false; }
+        return (lic && lic.name) ? String(lic.name).trim().toLowerCase() : '';
+    } catch (e) { return ''; }
 }
-try { window.xkdgHeluoAllowed = xkdgHeluoAllowed; } catch (e) {}
+// Edu's own licence only: the written QMDJ Life reading and his email tools stay closed to the He Luo guests.
+function xkdgOwnerOnly() {
+    const n = _xkdgLicenceName();
+    return !!n && XKDG_HELUO_OWNERS.indexOf(n) >= 0;
+}
+function xkdgHeluoAllowed() {
+    const n = _xkdgLicenceName();
+    return !!n && (XKDG_HELUO_OWNERS.indexOf(n) >= 0 || XKDG_HELUO_GUESTS.indexOf(xkdgNameKey(n)) >= 0);
+}
+try { window.xkdgHeluoAllowed = xkdgHeluoAllowed; window.xkdgOwnerOnly = xkdgOwnerOnly; } catch (e) {}
 // Edu 06/12/2026: the Na Yin audio frequencies (nayin-audio.js) are experimental — closed to the students
 // like He Luo, but with their own list so the two can be opened separately. To open it to everybody: return true here.
 const XKDG_NAYIN_OWNERS = ['edu'];

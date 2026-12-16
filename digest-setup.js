@@ -181,7 +181,7 @@
       '<div id="xdg-list"></div>' +
       // He Luo of a second reader (Edu 25/11/2026): a line with two addresses sends ITS He Luo to the first one only;
       // the second reader gets their own when the line carries their birth data ("heluo_for"). Only where the He Luo is open.
-      ((typeof window.xkdgHeluoAllowed === 'function' && window.xkdgHeluoAllowed()) ?
+      ((typeof window.xkdgOwnerOnly === 'function' && window.xkdgOwnerOnly()) ?
         '<div style="margin-top:8px;padding:8px;border:1px solid #b39ddb;border-radius:8px;background:#faf7ff;"><b>☯ He Luo of a second reader</b><br>' +
         '<span style="color:#777;">For a line with two addresses: the second reader gets their own He Luo of the day.</span><br>' +
         '<input id="xdg-hf-mail" type="email" placeholder="their email (as in the line)" style="width:100%;box-sizing:border-box;margin-top:5px;padding:5px;">' +
