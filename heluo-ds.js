@@ -1187,10 +1187,18 @@
     return { by: by, purpose: lab, applied: ps ? ps.value === pu : true };
   }
   function xkRows(dateMs) { var X = _st.res && _st.res.xk; return X && X.by ? (X.by[isoDay(dateMs)] || []) : null; }
+  // Hours shown to the user (Edu 16/12/2026: «non riesco a capire quali sono le ore consigliate… evidenziare le ore»):
+  // name of the hour and its span in CLOCK time. r.time of the scanner is the clock time 30 minutes after the start of the hour.
+  function xkName(lab) { return String(lab || '').replace(/\s*\(.*$/, ''); }
+  function xkSpan(t) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return t || '';
+    var c = +m[1] * 60 + +m[2], f = function (v) { v = ((v % 1440) + 1440) % 1440; return ('0' + Math.floor(v / 60)).slice(-2) + ':' + ('0' + (v % 60)).slice(-2); };
+    return f(c - 30) + '–' + f(c + 90);
+  }
   function xkLine(dateMs) {
     var a = xkRows(dateMs); if (a === null) return '';
     if (!a.length) return '<div style="font-size:11px;color:#999;">XKDG: no favourable hour</div>';
-    return '<div style="font-size:11px;color:#1565c0;">XKDG: ' + a.slice(0, 3).map(function (x) { return esc(x.lab) + ' ' + x.time + ' <b>' + x.score + '</b>' + (x.ke ? ' <span style="color:#b8860b;">Ke+' + x.ke + '</span>' : ''); }).join(' · ') + (a.length > 3 ? ' · +' + (a.length - 3) + ' more' : '') + '</div>';
+    return '<div style="font-size:12px;color:#1565c0;line-height:1.5;">XKDG: ' + a.slice(0, 3).map(function (x, i) { return '<span style="white-space:nowrap;' + (i ? '' : 'background:#e3f2fd;border-radius:6px;padding:0 4px;') + '"><b>' + esc(xkName(x.lab)) + ' ' + xkSpan(x.time) + '</b> <span style="color:#555;">' + x.score + '</span>' + (x.ke ? ' <span style="color:#b8860b;">Ke+' + x.ke + '</span>' : '') + '</span>'; }).join(' · ') + (a.length > 3 ? ' · +' + (a.length - 3) + ' more' : '') + '</div>';
   }
   // the 15 best He Luo days; with ＋ XKDG only those that have a favourable XKDG hour
   function xkBest(sorted) { var X = _st.res && _st.res.xk; return (X && X.by ? sorted.filter(function (g) { return (X.by[isoDay(g.date)] || []).length; }) : sorted).slice(0, 15); }
@@ -1253,8 +1261,16 @@
   function mainBtns(dateMs) {
     if (typeof document === 'undefined' || !document.getElementById('date')) return '';
     var iso = isoDay(dateMs), B = 'font-size:11px;padding:4px 10px;border-radius:10px;border:1px solid #1565c0;background:#fff;color:#1565c0;cursor:pointer;', rows = xkRows(dateMs) || [];
-    var h = '<div onclick="event.stopPropagation()" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 6px;"><button onclick="xkdgHLDSMain(\'' + iso + '\',-1)" style="' + B + 'background:#1565c0;color:#fff;" title="Show this day in the main panel; a button brings you back here">▦ XKDG in Main</button>';
-    rows.slice(0, 4).forEach(function (x) { h += '<button onclick="xkdgHLDSMain(\'' + iso + '\',' + x.h + ')" style="' + B + '" title="Favourable XKDG hour, score ' + x.score + '">' + esc(x.lab) + ' ' + x.time + '</button>'; });
+    var h = '<div onclick="event.stopPropagation()" style="margin:4px 0 8px;">';
+    if (rows.length) {
+      h += '<div style="font-size:12px;font-weight:700;color:#0d47a1;margin-bottom:4px;">Favourable hours · clock time <span style="font-weight:400;color:#777;">(best first · tap to see it in Main)</span></div><div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">';
+      rows.slice(0, 6).forEach(function (x, i) {
+        h += '<button onclick="xkdgHLDSMain(\'' + iso + '\',' + x.h + ')" title="' + esc(x.lab) + ' in true solar time · XKDG score ' + x.score + '" style="display:flex;align-items:baseline;gap:8px;text-align:left;padding:7px 10px;border-radius:10px;cursor:pointer;border:1px solid #1565c0;' + (i ? 'background:#fff;color:#0d47a1;' : 'background:#1565c0;color:#fff;') + '">'
+          + '<b style="font-size:15px;min-width:46px;">' + (i ? '' : '★ ') + esc(xkName(x.lab)) + '</b><b style="font-size:15px;">' + xkSpan(x.time) + '</b>'
+          + '<span style="margin-left:auto;font-size:11px;white-space:nowrap;">score <b>' + x.score + '</b>' + (x.ke ? ' · <span style="color:' + (i ? '#b8860b' : '#ffe082') + ';">Ke+' + x.ke + '</span>' : '') + '</span></button>'; });
+      h += '</div>';
+    } else if (xkRows(dateMs) !== null) h += '<div style="font-size:12px;color:#999;margin-bottom:6px;">XKDG: no favourable hour on this day</div>';
+    h += '<button onclick="xkdgHLDSMain(\'' + iso + '\',-1)" style="' + B + 'background:#fff;color:#1565c0;" title="Show this day in the main panel; a button brings you back here">▦ Whole day in Main</button>';
     return h + '</div>';
   }
   root.xkdgHLDSMain = function (iso, hi) {
@@ -1298,9 +1314,10 @@
       if (th.loss && th.loss.length) a.push('<div style="' + Rd + '">▼ in play, but at a loss (unfavourable text)</div>');
       if (th.alarm) a.push('<div style="' + Rd + '">⚠ ' + esc(th.alarm.level + ' day: ' + th.alarm.sig.join('; ')) + '</div>'); }
     var p = th.p;
-    a.unshift(mainBtns(g.date) + hexStrip(p, th.pers, true));
     a.push('<div style="color:#777;margin-top:3px;">cycle ' + p.id.cycle[0] + ' l' + p.id.cycle[1] + ' · annual ' + p.id.year[0] + ' l' + p.id.year[1] + ' · monthly ' + p.month.hex.n + ' l' + p.month.line + ' · block ' + p.id.lord[0] + ' Lord l' + p.id.lord[1] + ' · day line l' + p.id.day[1] + ' → day ' + p.id.dayHex[0] + '</div>');
-    return '<div style="border:1px solid #b39ddb;background:#f7f3fd;border-radius:8px;padding:8px;font-size:12px;line-height:1.55;">' + a.join('') + '</div>';
+    // Edu 16/12/2026: the explanation is folded under «Details»; the hours come first
+    return '<div style="border:1px solid #b39ddb;background:#f7f3fd;border-radius:8px;padding:8px;font-size:12px;line-height:1.55;">' + mainBtns(g.date) + hexStrip(p, th.pers, true)
+      + '<details style="margin:2px 0;"><summary style="cursor:pointer;font-size:12px;color:#4527a0;font-weight:600;">Details · why this day</summary>' + a.join('') + '</details></div>';
   }
   function expResults(chart, r) {
     var E = EXP_PURP[r.id], n = r.days.length;
