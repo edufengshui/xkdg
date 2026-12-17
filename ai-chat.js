@@ -98,7 +98,13 @@
       'direction + time windows for a journey; open_travel_planner only opens the blank road-route UI).\n'
     ],
     ["core",
-      '- get_app_state tells you what the user currently has loaded/typed.\n'
+      '- get_app_state tells you what the user currently has loaded/typed.\n' +
+      '- WHERE THINGS ARE (Edu, 17/12/2026, absolute): you must know where every section of the app is. When the user asks ' +
+      'where a section, function or button is, or how to get to it ("dove sta…?", "where do I find…?", "o\u00f9 se trouve…?"), ' +
+      'CALL where_is and answer with the exact path: main button \u2192 section \u2192 \u2630 \u2192 entry, names and icons exactly ' +
+      'as on screen. Opening the panel is NOT an answer to "where is it": say the path (you may also open it). Whenever a tool ' +
+      'of yours opens a panel, add one short line with its path (the result gives it as where_in_app, otherwise where_is). ' +
+      'Never invent a path.\n'
     ],
     ["travel",
       '- ARCHITECTURE YOU MUST KNOW (so you never claim credit or blame for things you did not do):\n' +
@@ -761,6 +767,59 @@
   // answer and a model that is not distracted by 40 irrelevant options.
   // No routing model is needed — the app already knows which area you are in, and
   // the AI can pull another group itself with the load_tools escape hatch below.
+
+  // ── MAP OF THE SCREENS (Edu, 17/12/2026: "Lo AI deve sapere dove stanno le varie sezioni!") ──────────
+  // Returned by the always-on tool where_is. Names are written exactly as the app shows them.
+  // KEEP IT UP TO DATE: a new button, menu entry or panel gets its line here in the same commit.
+  var APP_MAP = [
+    'HOW THE APP IS LAID OUT (one page, top to bottom; names exactly as on screen)',
+    '',
+    '1. DATE BAR (top): date and time fields, arrows for month / day / hour, NOW, GPS, 💾 SAVE (keeps longitude, UTC offset and DST for the next launch), DST, CALCULATE. Under it the pillars of the date and the box "⬡ XKDG RELATIONS" (button "▲ Hide XKDG Relations" / Show).',
+    '2. ☯ PERSON A and ☯ PERSON B (tap the title to open or close the panel): NAME, PILLARS (4 / 3 / 2 / 1), BIRTH DATE, HOUR, DST, CALCULATE, SAVE, folder select, saved-person select, 📋 DB (the people database: folders, A→Z / Recent), gender, "▲ Hide Pillars", "☆ Show Stars", the box "🔧 Missing communication", the Ming Gua number with "▸ show" for the eight directions. Only in Person B: ♡ COMPAT.',
+    '3. ROW OF MAIN BUTTONS: 📅 BEST · ☰ LIST · 🗓 CAL · 📋 TABLES · 👤 PERSON · 🧭 FENG SHUI · 📊 CHARTS · 🧭 DIRECTIONS · ⚙ FILTER.',
+    '4. SCAN BAR (right under that row): PURPOSE select + 📖 Guide, FROM + NOW, DAYS with − + for 1m / 3m / 6m, SCAN.',
+    '5. The view chosen in the row (see below).',
+    '6. BOTTOM OF THE PAGE: ☁ Drive Sync · 📦 Dropbox Sync · 📘 Guides · version number.',
+    '7. FLOATING BUTTONS: 💬 Assistant · 🧭 Live compass.',
+    '',
+    'THE ☰ RULE: almost every section has ONE ☰ at the RIGHT end of its title; the section\'s buttons are inside it, sometimes in groups marked ▸.',
+    '',
+    'DATE VIEWS',
+    '- 📅 BEST: best dates/hours of the scan. ☰ "Sort & filter": 🏆 By score / by date, 🔓 Only with XKDG, 🏠 Show Houses.',
+    '- ☰ LIST: day by day, hour by hour. ☰ "List options": ✓ Positive Only, ⇅ Chronological, 🔓 Only with XKDG, 🏠 Show Houses.',
+    '- 🗓 CAL: month calendar, with −6m −2m −1m +1m +2m +6m.',
+    '- 📋 TABLES: the hours of one day in a table (HOUR · DAY MONTH YEAR · RELATIONS).',
+    '- 👤 PERSON: XKDG analysis of the person (Details) and the tabs 🧬 Cure hexagrams · 📅 Days · 🗓 Months · 📆 Years · 🧭 Luck pillars.',
+    '- ⚙ FILTER: "Show only" chips (Adding, Hetu, Pure Qi, Family, Blood Link, Inverse Hex, NaYin, 🌿 Cure, ⚠ Negatives).',
+    '',
+    '🧭 FENG SHUI (top to bottom)',
+    '- 🏠 HOUSE PROFILES. Its ☰: "+ Add a new house" · 💾 Data ▸ (export backup, restore, house database) · 📧 Daily email ▸ (daily email setup).',
+    '- A house card: "▸ Open" / "▾ Hide", 📂 Load. Opened, it has these rows, each with its own ☰:',
+    '   · house name ☰: 📐 Import a floorplan · 📷 Photo sectors · 🪟 Yang openings · 📏 Plan builder · 🔌 Aquarium plug (Shelly) · 🧊 3D view · 📷 Room photo + furniture · 📁 Set archive link · ✏ Rename house · 🙈 Hide house · 🗑 Delete house',
+    '   · 👥 People ☰: 👥 Add a new guest',
+    '   · 📍 Address & facing ☰: ✏ Address · 📍 Measure facing (map) · ☀️ Sun facing',
+    '   · 🏢 Floor ☰: ✎ Facing / period · 📐 Align to the walls · ✏ Rename floor · + Add floor',
+    '   · 🚪 XKDG — doors, items, bed, desk ☰: 🚪 Main door (external) · + External Door · + Internal Door · 🔶 Add item · 🛏 Add Bed · 🪑 Add Desk. Each saved door / item / bed / desk row has its own ☰ (edit, remove, 🔎 SCAN dates).',
+    '   · ⭐ Flying Stars — water ☰: 💧 Add Water',
+    '- ⭐ FLYING STARS (玄空飛星): fields "House Facing (°)" and "Period (1-9)". Its ☰ (the entries may sit inside the group "⭐ Chart ▸"): 💾 SAVE · "⭐ Show Stars / Hide Stars" · "⭐ Manual" (chart compiled by hand) · "替卦 Off/On" (Replacement chart) · "🔍 Charts" = the panel "Find Charts by Star Position" (search all charts by Water / Mountain star in a palace).',
+    '- THE LUOPAN. Above it: ⤢ (full screen), the line "🧭 Facing in use: …" with "change", and the Luopan ☰: ⭐ FS only · 🚪 XKDG only · ⭐🚪 Both · 🔍 Filter hexagrams · 🌿 Cure · 💧 Water for facing · 🏠 Floorplan · ⤴ Facing up · the list FACING (House, doors, beds, desks, items).',
+    '- Under the Luopan, after the colour legend: the note "🧭 Tai Sui · Sui Po · Five Yellow · San Sha · Wu Ji — year …" (tap one to see it on the luopan).',
+    '- ⚡ ACTIVATION (by quadrant and / or purpose) and 🎯 PURPOSE ACTIVATION (Purpose, House, Days, 🔎 SCAN, Target, 🔧 Fine-tune target).',
+    '- THE THREE SETUP SECTIONS open from the house card (Add Water / Add Bed / Add Desk, or the ☰ of a saved one) and close with "← Close":',
+    '   · 🌊 Setting up the Water: ① 💧 General water feature (aquarium / fountain) — by palace (🔎 SCAN dates, 💾 Save to house); ② 🚪 Door Facing with Water (°). ☰ "Door facing & water": 🔎 Dates ▸ · 📍 Facing & water ▸ (facing from the map, suggest water) · ⚙ Period & filters ▸. At the bottom "💾 … — settings" ☰: 💾 Save current.',
+    '   · 🛏 Bed and 🪑 Desk sections: their ☰ has 🔎 Dates ▸ (SCAN, ⭐ Recall Flying Stars).',
+    '',
+    '📊 CHARTS (a window with three groups)',
+    '- "Any date · follows the main calendar": 🎲 QMDJ chart · 🀄 Da Liu Ren chart · 📆 QMDJ Day chart · 🗓 QMDJ Month chart · 🧩 QMDJ Multiple charts.',
+    '- "Birth charts": 👤 QMDJ Life chart (and, where enabled, ☯ He Luo Li Shu 河洛理數).',
+    '- "On the luopan · current house": 🏠 QMDJ Li Qi · Flying Pan (under the chart: 🏷 Rooms, Interpretation) · ☀️🌙 Sun & Moon formula · 🧭 Tai Sui · Sha (year) · ▦ Flying star chart · ✳️ QMDJ annual chart · ✳️ QMDJ annual chart · ring · 🏠 QMDJ Li Qi · ring · 🀄 DLR annual chart.',
+    '',
+    '🧭 DIRECTIONS',
+    '- Purpose select + "🔎 Scan next 7 days"; then ✈️ Air travel (flight direction & best dates) · 🚗 Travel Planner (road trips) · 🍀 Lucky Trip (lucky itineraries by area or theme) · 🔮 Divinations (QMDJ chart + strategy) · 🃏 Birth charts (QMDJ chart from a birth date). 🔒 = needs the licence level that includes it.',
+    '',
+    '💬 ASSISTANT (this window), header: voice language · area select (which tools the assistant carries) · ⚙ Settings & backup · read replies aloud · hands-free driving mode · Expanded View · Macros · save conversation · conversation archive · share the last itinerary · clear conversation · full screen · ✕. Below: 📷 attach a photo · 🎤 speak · Send.'
+  ].join('\n');
+
   var TOOL_AREAS = {
     travel: ['plan_travel','search_travel','plan_lucky_day_trip','plan_lucky_chain','plan_lucky_multiday',
              'plan_mobile_tour','plan_city_tour','plan_lucky_events','plan_arrive_by','open_travel_planner',
@@ -787,7 +846,7 @@
   // Birth charts area (they still travel with Feng Shui / Dates); a question about a chart pulls that area in
   // by itself (AREA_HINTS.birth, also when it names a saved person), so the AI is never left without them.
   var TOOL_ALWAYS = ['get_app_state','list_source','read_source','show_verify_button','get_hexagram_info','get_pillars',
-                     'photo_sectors','photo_sectors_state','add_calendar_reminder','set_person','list_persons'];
+                     'photo_sectors','photo_sectors_state','add_calendar_reminder','set_person','list_persons','where_is'];
 
   var AREA_LABELS = { travel: '\uD83E\uDDED Travel & directions',
                       fengshui: '\uD83C\uDFE0 Feng Shui', dates: '\uD83D\uDCC5 Dates & divination',
@@ -1550,6 +1609,12 @@
     {
       name: 'open_chart_finder',
       description: 'Open the "Find charts by star position" panel.',
+      input_schema: { type: 'object', properties: {}, additionalProperties: false }
+    },
+    {
+      name: 'where_is',
+      description: 'The map of the app\'s screens: every tab, section, \u2630 menu and button, with the path to reach it. ' +
+        'CALL IT whenever the user asks where something is, how to get to a function, or what a section contains.',
       input_schema: { type: 'object', properties: {}, additionalProperties: false }
     },
     {
@@ -3603,6 +3668,7 @@
       if (name === 'open_direction_calculator') return toolOpenDirectionCalc();
       if (name === 'scan_flights') return toolScanFlights(input || {});
       if (name === 'open_chart_finder') return toolOpenChartFinder();
+      if (name === 'where_is') return toolWhereIs();
       if (name === 'list_houses') return toolListHouses();
       if (name === 'get_house_setup') return toolGetHouseSetup(input || {});
       if (name === 'set_active_house') return toolSetActiveHouse(input || {});
@@ -6159,10 +6225,17 @@
       note: 'The flight scanner is running; favourable days appear on the calendar with takeoff badges. Results are shown in-app, not by you.' };
   }
 
+  // Edu 17/12/2026: every tool that opens a panel also says WHERE the panel lives, so the answer names the path.
+  var WHERE_CHART_FINDER = '\uD83E\uDDED FENG SHUI \u2192 section \u2B50 FLYING STARS \u2192 its \u2630 (right of the title) \u2192 \uD83D\uDD0D Charts';
   function toolOpenChartFinder() {
     if (!window.FSChartFinder || typeof window.FSChartFinder.open !== 'function') return { error: 'Chart finder not available on this page.' };
     window.FSChartFinder.open();
-    return { opened: 'chart_finder' };
+    return { opened: 'chart_finder', where_in_app: WHERE_CHART_FINDER };
+  }
+  function toolWhereIs() {
+    return { map: APP_MAP,
+             how_to_answer: 'Give the exact path, step by step, with the names and icons as written here (do not translate them). ' +
+               'One or two lines. If the thing is not in this map, say you do not find it there: never invent a path.' };
   }
 
   function _activeHousePerson() {
