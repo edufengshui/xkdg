@@ -2707,9 +2707,13 @@
         srcNote = '\u5c71/\u904b stars kept from the existing manual chart (no base chart given).';
       }
       if (!sit) return { error: 'Cannot determine the base chart for the \u5c71/\u904b stars: pass base_period + base_facing_deg (or base_facing_mountain), or set House Facing and Period in the panel first.' };
+      // Edu 17/12/2026: the editor belongs to the Feng Shui page; if that page was never opened, open it first.
+      if (!document.getElementById('fs-manual-editor') && typeof window.setMode === 'function') { try { window.setMode('fengshui'); } catch (e) {} }
       var ok = fsSeedManualStars(sit, fac, base);
       if (!ok) return { error: 'Could not open/fill the Manual editor.' };
-      return { ok: true, note: 'Manual editor opened and pre-filled. ' + srcNote + ' The user must review it and press Apply \u2014 nothing has been applied.' };
+      return { ok: true, note: 'Manual editor opened and pre-filled. ' + srcNote + ' The user must review it and press Apply \u2014 nothing has been applied.',
+               shown: document.getElementById('fs-manual-float') ? 'in a box on top of this chat, with Cancel and Apply' : 'in the Feng Shui page',
+               where_in_app: '\uD83E\uDDED FENG SHUI \u2192 section \u2B50 FLYING STARS \u2192 its \u2630 \u2192 \u2B50 Manual' };
     } catch (e) { return { error: String((e && e.message) || e) }; }
   }
   // ── Pillars + hexagrams from the app's own engine (session 31) ─────────────

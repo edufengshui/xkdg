@@ -8269,6 +8269,56 @@ var FSM_LABELS = ['SE 巽','S 離','SW 坤','E 震','Center','W 兌','NE 艮','N
 function fsCloseManualStars(){
   var ed = document.getElementById('fs-manual-editor');
   if (ed) ed.style.display = 'none';
+  _fsManualDock();
+}
+
+// Edu 17/12/2026: "Dice che apre l'editor … ma non si vede da nessuna parte". The assistant filled the
+// editor, but it lives in the Feng Shui page: hidden in another view, and under the chat window anyway.
+// When the user cannot see it, the editor is shown in a floating box above everything (like the chart
+// finder); Cancel / Apply put it back in its place. The editor node itself is moved, so ids and buttons
+// keep working unchanged.
+function _fsManualFloat(){
+  try {
+    var ed = document.getElementById('fs-manual-editor');
+    if (!ed || document.getElementById('fs-manual-float')) return;
+    var mark = document.createComment('fs-manual-editor home');
+    ed.parentNode.insertBefore(mark, ed);
+    window._fsManualHome = mark;
+    var host = document.createElement('div');
+    host.id = 'fs-manual-float';
+    host.style.cssText = 'position:fixed;inset:0;z-index:100040;background:rgba(20,8,30,.55);display:flex;'
+      + 'align-items:flex-start;justify-content:center;padding:14px;overflow:auto;';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:10px;width:min(420px,100%);padding:10px;'
+      + 'box-shadow:0 12px 44px rgba(0,0,0,.35);';
+    var note = document.createElement('div');
+    note.style.cssText = 'font-size:11px;color:#666;margin-top:6px;';
+    note.textContent = 'Check the chart, then Apply. It lives in \ud83e\udded FENG SHUI \u2192 \u2b50 FLYING STARS \u2192 \u2630 \u2192 \u2b50 Manual.';
+    box.appendChild(ed); box.appendChild(note); host.appendChild(box);
+    document.body.appendChild(host);
+  } catch(err){ console.warn('_fsManualFloat', err); }
+}
+function _fsManualDock(){
+  try {
+    var host = document.getElementById('fs-manual-float');
+    if (!host) return;
+    var ed = document.getElementById('fs-manual-editor');
+    var mark = window._fsManualHome;
+    if (ed && mark && mark.parentNode) mark.parentNode.insertBefore(ed, mark);
+    if (mark && mark.parentNode) mark.parentNode.removeChild(mark);
+    window._fsManualHome = null;
+    host.parentNode.removeChild(host);
+  } catch(err){ console.warn('_fsManualDock', err); }
+}
+// Can the user see the editor right now? Not in a hidden view, and not under the open chat window.
+function _fsManualHidden(){
+  try {
+    var ed = document.getElementById('fs-manual-editor');
+    if (!ed) return false;
+    if (ed.offsetParent === null) return true;
+    var chat = document.getElementById('xkdg-ai-panel');
+    return !!(chat && chat.style.display !== 'none' && chat.getBoundingClientRect().width > 0);   // fixed element: no offsetParent
+  } catch(err){ return false; }
 }
 
 function fsOpenManualStars(){
@@ -8352,7 +8402,8 @@ function fsSeedManualStars(sittingStars, facingStars, baseStars){
       if (fEl && facingStars  && facingStars[i]  != null) fEl.value = facingStars[i];
       if (bEl && baseStars    && baseStars[i]    != null) bEl.value = baseStars[i];
     }
-    try { ed.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e){}
+    if (_fsManualHidden()) _fsManualFloat();
+    else { try { ed.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e){} }
     return true;
   } catch(err){ console.warn('fsSeedManualStars', err); return false; }
 }
