@@ -653,8 +653,12 @@
       'what each satisfies and misses. When an exact match is a LIBERATED variant, always state its mechanism (swap with ' +
       '5, or toward the facing) and that it applies during the current period only. The user can then enter the chosen ' +
       'variant by hand in the \u2b50 Manual editor \u2014 OR, when the user picks a candidate, call seed_manual_chart with ' +
-      'that candidate\'s water_stars and the SAME base chart: it opens the \u2b50 Manual editor pre-filled (\u5c71/\u904b stars ' +
-      'unchanged from the base, water stars from the chosen variant) for the user to review and Apply. NEVER apply a ' +
+      'that candidate\'s water_stars and the SAME base chart: it opens the \u2b50 Manual editor pre-filled (the other stars ' +
+      'unchanged from the base, water stars from the chosen variant) for the user to review and Apply. ' +
+      'MOUNTAIN STARS TOO (Edu, 17/12/2026, absolute): a manual chart may move the MOUNTAIN stars (\u5c71\u661f, "ms") exactly like ' +
+      'the water stars ("ws") \u2014 NEVER answer that only the water stars can be moved. For a request on mountain stars call ' +
+      'find_water_star_charts with star_type "mountain", then seed_manual_chart with that candidate\'s mountain_stars; for a ' +
+      'request on both, search each type and pass both to seed_manual_chart. Only the base \u904b stars never change. NEVER apply a ' +
       'chart yourself. GUIDED MODE: when asked to guide the chart construction step by step (the \ud83e\udd16 AI chart button ' +
       'sends such a request), interview in the user\'s language, ONE question at a time: base chart first (propose the ' +
       'panel values if given), then required placements, then exclusions; confirm the constraints back in one line ' +
@@ -2381,8 +2385,10 @@
         'enumerates the full pool and returns the EXACT matches (liberation variants clearly labeled with their ' +
         'mechanism); when none exist it says so explicitly and returns the NEAREST candidates ranked by satisfied ' +
         'constraints, with a per-constraint breakdown. Pass the base chart (period + facing degree or mountain) to ' +
-        'enable the toward-facing liberation and to report the base chart\'s own water stars. Mountain (\u5c71) and base ' +
-        '(\u904b) stars are untouched by design. Palace names: SE,S,SW,E,C,W,NE,N,NW (South-at-top grid).',
+        'enable the toward-facing liberation and to report the base chart\'s own water AND mountain stars. ' +
+        'MOUNTAIN STARS (\u5c71\u661f) can be moved too (Edu, 17/12/2026): pass star_type "mountain" and the same kind of ' +
+        'constraints; the pool is then the 18 flights of the mountain stars (no liberation variants) and the results carry ' +
+        'mountain_stars. Base (\u904b) stars are never changed. Palace names: SE,S,SW,E,C,W,NE,N,NW (South-at-top grid).',
       input_schema: {
         type: 'object',
         properties: {
@@ -2402,7 +2408,8 @@
               palaces: { type: 'array', items: { type: 'string' }, description: 'Forbidden palaces for this star.' }
             }, required: ['star', 'palaces'] }
           },
-          base_period: { type: 'integer', description: 'Optional: period (1-9) of the base chart, to report its own water stars for comparison.' },
+          star_type: { type: 'string', enum: ['water', 'mountain'], description: 'Which stars the constraints are about: water \u5411\u661f (default) or mountain \u5c71\u661f. For a chart with constraints on BOTH, call the tool twice (once per type) and combine the two picks in seed_manual_chart.' },
+          base_period: { type: 'integer', description: 'Optional: period (1-9) of the base chart, to report its own water and mountain stars for comparison.' },
           base_facing_deg: { type: 'number', description: 'Optional: facing degrees of the base chart (e.g. 237).' },
           base_facing_mountain: { type: 'string', description: 'Optional alternative to base_facing_deg: the facing mountain character (e.g. \u5764).' }
         },
@@ -2412,10 +2419,11 @@
     {
       name: 'seed_manual_chart',
       description: 'Fill the \u2b50 Manual flying-stars editor with a chart for the user to REVIEW \u2014 never applies it ' +
-        '(the user presses Apply themselves). Use as the FINAL step of a water-star variant search: pass the chosen ' +
-        'candidate\'s water_stars (from find_water_star_charts) plus the base chart (period + facing degree or ' +
-        'mountain); the mountain \u5c71 and base \u904b stars are taken UNCHANGED from that base chart, exactly as the ' +
-        'method requires ("only the water stars change"). Opens the editor and pre-fills all 27 cells.',
+        '(the user presses Apply themselves). Use as the FINAL step of a variant search: pass the chosen ' +
+        'candidate\'s water_stars and / or mountain_stars (from find_water_star_charts) plus the base chart (period + ' +
+        'facing degree or mountain). Whatever you do not pass is taken UNCHANGED from that base chart: the base \u904b ' +
+        'stars always, the water stars when only mountain_stars is given, the mountain stars when only water_stars is ' +
+        'given. Opens the editor and pre-fills all 27 cells.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2425,11 +2433,17 @@
             properties: { SE:{type:'integer'},S:{type:'integer'},SW:{type:'integer'},E:{type:'integer'},C:{type:'integer'},W:{type:'integer'},NE:{type:'integer'},N:{type:'integer'},NW:{type:'integer'} },
             required: ['SE','S','SW','E','C','W','NE','N','NW']
           },
-          base_period: { type: 'integer', description: 'Period (1-9) of the base chart supplying the unchanged \u5c71/\u904b stars.' },
+          mountain_stars: {
+            type: 'object',
+            description: 'The chosen mountain stars (\u5c71\u661f), one per palace, same shape as water_stars. Omit to keep the base chart\'s mountain stars.',
+            properties: { SE:{type:'integer'},S:{type:'integer'},SW:{type:'integer'},E:{type:'integer'},C:{type:'integer'},W:{type:'integer'},NE:{type:'integer'},N:{type:'integer'},NW:{type:'integer'} },
+            required: ['SE','S','SW','E','C','W','NE','N','NW']
+          },
+          base_period: { type: 'integer', description: 'Period (1-9) of the base chart supplying the stars that are not changed.' },
           base_facing_deg: { type: 'number', description: 'Facing degrees of the base chart (e.g. 237).' },
           base_facing_mountain: { type: 'string', description: 'Alternative to base_facing_deg: the facing mountain character (e.g. \u5764).' }
         },
-        required: ['water_stars']
+        required: []
       }
     },
     {
@@ -2517,6 +2531,11 @@
       if (typeof FlyingStars === 'undefined') return { error: 'flying-stars.js not loaded.' };
       var IDX = { SE: 0, S: 1, SW: 2, E: 3, C: 4, W: 5, NE: 6, N: 7, NW: 8 };
       var NAME = ['SE', 'S', 'SW', 'E', 'C', 'W', 'NE', 'N', 'NW'];
+      // Edu 17/12/2026: "Dice che non può spostare le stelle monte in una carta manuale? Non va bene, deve poterlo fare".
+      // star_type 'mountain' runs the same search on the mountain stars (山星): the 18 Luoshu flights.
+      // The 令星入囚 liberation is a water-star rule (session 23): not applied to the mountain stars.
+      var MTN = String(input.star_type || '').toLowerCase() === 'mountain';
+      var K_STARS = MTN ? 'mountain_stars' : 'water_stars', K_CEN = MTN ? 'mountain_center' : 'water_center';
       function normPalaces(arr) {
         var out = [];
         (arr || []).forEach(function (p) {
@@ -2554,11 +2573,15 @@
         try { baseChart = FlyingStars.calculate(bp, bMtn); } catch (e) {}
         if (baseChart) {
           var bws = {}; NAME.forEach(function (n, i) { bws[n] = baseChart.facingStars[i]; });
+          var bms = {}; NAME.forEach(function (n, i) { bms[n] = baseChart.sittingStars[i]; });
           baseInfo = {
             period: bp, facing_mountain: bMtn, sitting_mountain: baseChart.sittingMountain,
             water_stars: bws,
             water_center: baseChart.facingStars[4],
-            water_flight: baseChart.facingForward ? 'forward \u9806' : 'reverse \u9006'
+            water_flight: baseChart.facingForward ? 'forward \u9806' : 'reverse \u9006',
+            mountain_stars: bms,
+            mountain_center: baseChart.sittingStars[4],
+            mountain_flight: baseChart.sittingForward ? 'forward \u9806' : 'reverse \u9006'
           };
         }
       }
@@ -2569,12 +2592,11 @@
         [true, false].forEach(function (fwd) {
           var ws = FlyingStars.flyStars(c, fwd);
           var wsMap = {}; NAME.forEach(function (n, i) { wsMap[n] = ws[i]; });
-          candidates.push({
-            water_center: c,
-            flight: fwd ? 'forward \u9806' : 'reverse \u9006',
-            water_stars: wsMap, _ws: ws,
-            is_base_chart: !!(baseChart && baseChart.facingStars[4] === c && baseChart.facingForward === fwd)
-          });
+          var cand = { flight: fwd ? 'forward \u9806' : 'reverse \u9006', _ws: ws,
+            is_base_chart: !!(baseChart && (MTN ? (baseChart.sittingStars[4] === c && baseChart.sittingForward === fwd)
+                                                : (baseChart.facingStars[4] === c && baseChart.facingForward === fwd))) };
+          cand[K_CEN] = c; cand[K_STARS] = wsMap;
+          candidates.push(cand);
         });
       }
 
@@ -2593,7 +2615,7 @@
       var facingIdx = (baseChart && FlyingStars.DIR_TO_INDEX[baseChart.facingDirection] != null)
         ? FlyingStars.DIR_TO_INDEX[baseChart.facingDirection] : null;
       var liberated = [], seenLib = {};
-      candidates.slice().forEach(function (cand) {
+      (MTN ? [] : candidates.slice()).forEach(function (cand) {
         if (cand._ws[4] !== ruler) return;   // ruler not imprisoned in this flight
         function addVariant(swapIdx, mechanism) {
           if (swapIdx == null || swapIdx === 4) return;
@@ -2620,7 +2642,7 @@
         if (facingIdx != null) addVariant(facingIdx, 'toward_facing');
       });
       var libSkippedNote = null;
-      if (facingIdx == null && candidates.some(function (x) { return x._ws[4] === ruler; })) {
+      if (!MTN && facingIdx == null && candidates.some(function (x) { return x._ws[4] === ruler; })) {
         libSkippedNote = 'toward_facing liberation variants were SKIPPED: no base facing given. Pass base_period + base_facing_deg (or base_facing_mountain) to include them.';
       }
       candidates = candidates.concat(liberated);
@@ -2643,7 +2665,8 @@
       });
       var exact = candidates.filter(function (x) { return x.failed.length === 0; });
       var out = {
-        search_space: '18 Luoshu flights (centre 1-9 \u00d7 forward/reverse) + \u4ee4\u661f\u5165\u56da liberation variants (ruler ' + ruler + ' at centre, released toward the facing or by swapping with water-star 5 \u2014 current period only). Water stars ONLY \u2014 mountain \u5c71 and base \u904b stars are untouched.',
+        star_type: MTN ? 'mountain \u5c71\u661f' : 'water \u5411\u661f',
+        search_space: MTN ? '18 Luoshu flights of the mountain stars (centre 1-9 \u00d7 forward/reverse). No liberation variants: that rule is for the water stars.' : '18 Luoshu flights (centre 1-9 \u00d7 forward/reverse) + \u4ee4\u661f\u5165\u56da liberation variants (ruler ' + ruler + ' at centre, released toward the facing or by swapping with water-star 5 \u2014 current period only). Water stars ONLY \u2014 mountain \u5c71 and base \u904b stars are untouched.',
         current_period_ruler: ruler,
         constraints: { require: reqs, exclude: excs },
         exact_matches: exact
@@ -2671,13 +2694,22 @@
       if (typeof FlyingStars === 'undefined') return { error: 'flying-stars.js not loaded.' };
       if (typeof fsSeedManualStars !== 'function') return { error: 'Manual editor not available (app-fengshui.js too old — push the session-23 version).' };
       var NAME = ['SE', 'S', 'SW', 'E', 'C', 'W', 'NE', 'N', 'NW'];
-      var wsIn = input.water_stars || {};
-      var fac = [];
-      for (var i = 0; i < 9; i++) {
-        var v = parseInt(wsIn[NAME[i]], 10);
-        if (!(v >= 1 && v <= 9)) return { error: 'water_stars.' + NAME[i] + ' must be 1-9.' };
-        fac[i] = v;
+      // Edu 17/12/2026: the mountain stars can be set too; what is not passed stays as in the base chart.
+      function nine(obj, label) {
+        if (!obj || typeof obj !== 'object') return null;
+        var out = [];
+        for (var i = 0; i < 9; i++) {
+          var v = parseInt(obj[NAME[i]], 10);
+          if (!(v >= 1 && v <= 9)) return { error: label + '.' + NAME[i] + ' must be 1-9.' };
+          out[i] = v;
+        }
+        return out;
       }
+      var fac = nine(input.water_stars, 'water_stars');
+      var mtnIn = nine(input.mountain_stars, 'mountain_stars');
+      if (fac && fac.error) return fac;
+      if (mtnIn && mtnIn.error) return mtnIn;
+      if (!fac && !mtnIn) return { error: 'Pass water_stars and / or mountain_stars.' };
       // Base chart for the unchanged 山/運 stars
       var bp = parseInt(input.base_period, 10);
       var bMtn = null;
@@ -2698,17 +2730,20 @@
         try {
           var bc = FlyingStars.calculate(bp, bMtn);
           sit = bc.sittingStars.slice(); base = bc.baseStars.slice();
-          srcNote = '\u5c71/\u904b stars from period ' + bp + ' facing ' + bMtn + ' (unchanged, as required).';
+          if (!fac) fac = bc.facingStars.slice();
+          srcNote = 'Stars not changed come from period ' + bp + ' facing ' + bMtn + '.';
         } catch (e) {}
       }
       if (!sit && window._fsManualChart && window._fsManualChart.sittingStars) {
         sit = window._fsManualChart.sittingStars.slice();
         base = window._fsManualChart.baseStars.slice();
-        srcNote = '\u5c71/\u904b stars kept from the existing manual chart (no base chart given).';
+        if (!fac && window._fsManualChart.facingStars) fac = window._fsManualChart.facingStars.slice();
+        srcNote = 'Stars not changed kept from the existing manual chart (no base chart given).';
       }
-      if (!sit) return { error: 'Cannot determine the base chart for the \u5c71/\u904b stars: pass base_period + base_facing_deg (or base_facing_mountain), or set House Facing and Period in the panel first.' };
+      if (!sit || !fac) return { error: 'Cannot determine the base chart for the stars that stay unchanged: pass base_period + base_facing_deg (or base_facing_mountain), or set House Facing and Period in the panel first.' };
       // Edu 17/12/2026: the editor belongs to the Feng Shui page; if that page was never opened, open it first.
       if (!document.getElementById('fs-manual-editor') && typeof window.setMode === 'function') { try { window.setMode('fengshui'); } catch (e) {} }
+      if (mtnIn) { sit = mtnIn; srcNote += ' Mountain stars: the chosen variant.'; }
       var ok = fsSeedManualStars(sit, fac, base);
       if (!ok) return { error: 'Could not open/fill the Manual editor.' };
       return { ok: true, note: 'Manual editor opened and pre-filled. ' + srcNote + ' The user must review it and press Apply \u2014 nothing has been applied.',
