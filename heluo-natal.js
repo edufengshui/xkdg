@@ -500,7 +500,7 @@
     h += hd(sec++ + ' · The five relations, period by period');
     h += '<div style="font-size:11px;color:#666;margin-bottom:4px;">How strong each relation is in each period: on the line +2, in the other half of the chart +2, in an inner trigram +1, hidden +0.5, birth time on the line ±0.5. Test weights.</div>';
     REL_ORDER.forEach(function (k) { h += curve(A, k); });
-    if (nowBox) h += nowBox.replace(/>\d+ · Now/, '>' + sec + ' · Now');
+    if (nowBox) h += nowBox.replace(/>\d+ · (Now|On )/, '>' + sec + ' · $1');
     return h;
   }
   // bar chart of one relation across the periods (SVG); the line between the two charts is marked
@@ -521,8 +521,12 @@
 
   // ── Now: annual, monthly, today (block + day, primary and secondary text) ─────────
   // Pe = pillars of today at true-solar noon of the place (lon); same cascade as the Date Selection.
-  function nowHtml(A, Pe, lon) {
-    var ds = DS(), pr = ds.predict(A.R, Pe, lon); if (pr.none) return '';
+  // opt (Edu 18/12/2026, arrows to move in time): { nav: html of the arrows, date: 'YYYY-MM-DD' when it is not today }
+  function nowHtml(A, Pe, lon, opt) {
+    opt = opt || {};
+    var lbl = opt.date ? 'On ' + opt.date : 'Now', oth = !!opt.date;
+    var ds = DS(), pr = ds.predict(A.R, Pe, lon);
+    if (pr.none) return opt.nav ? hd('6 · ' + lbl + ' · age ' + pr.age) + opt.nav + p('<span style="color:#888;">No life cycle at this age: the lines of the two charts do not reach it. Use the arrows of «Period» or choose a date.</span>') : '';
     var me = ds.persona(pr.hx, pr.per.line), T = { y: Pe.year[1], m: Pe.month[1], d: Pe.day[1] }, V = { list: A.voids.all, mb: A.Pn.month[1], moved: ds.movedBranches(pr) };
     function lv(n, l) { var L = NJ()[n].lines[l - 1], sh = ds.sanhui(L.branch, T), tm = ds.tempo(L.branch, T, V, null), s = SC()[n].l[l], txt = 0;
       return { L: L, r: rel(me, sh || L.el), tm: tm, txt: txt }; }
@@ -532,17 +536,17 @@
     function row(title, n, l, withR, prevN) { var x = lv(n, l);
       return '<div style="margin:6px 0;">' + p('<b>' + title + '</b>: ' + n + ' ' + esc(hexName(n)) + ' line ' + l + ' ' + x.L.branch + ' = ' + relFull(x.r) + ' · ' + esc(plain(x.tm.note, 'current', T) || 'not touched by the time') + '.' + esc(flw(prevN, n, l)) + ' ' + side(SC()[n].l[l], x.tm.t)) + lineTxt(n, l, withR) + '</div>'; }
     var a = pr.annual, mo = pr.month, d = pr.daily, age = pr.age;
-    var h = hd('6 · Now · age ' + age)
+    var h = hd('6 · ' + lbl + ' · age ' + age) + (opt.nav || '')
       + p('Year ' + Pe.year + ', month ' + Pe.month + ', day ' + Pe.day + '. ' + (A.male ? 'He' : 'She') + ' is ' + me + ', in the period of line ' + pr.per.line + ' (age ' + pr.per.from + '–' + pr.per.to + ').')
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
       + card('Annual ' + a.hex.n + ' · moved line ' + a.moved, draw(a.hex, a.moved, null, me))
       + card('Monthly ' + mo.hex.n + ' · month ' + mo.index + ' · line ' + mo.line + ' of the annual', draw(mo.hex, mo.line, null, me))
       + card('Block ' + d.block.n + ' · Lord l' + d.lord + ' · day line ' + d.line, draw(d.block, d.line, null, me))
       + card('Day ' + d.hex.n + ' · line ' + d.line, draw(d.hex, d.line, null, me)) + '</div>'
-      + row('This year', a.hex.n, a.moved, false, pr.id.cycle[0])
-      + row('This month', mo.hex.n, mo.line, false, a.hex.n)
-      + row('Today, what happens (primary)', d.block.n, d.line, false, mo.hex.n)
-      + row('Today, how it ends (secondary)', d.hex.n, d.line, false, d.block.n)
+      + row(oth ? 'That year' : 'This year', a.hex.n, a.moved, false, pr.id.cycle[0])
+      + row(oth ? 'That month' : 'This month', mo.hex.n, mo.line, false, a.hex.n)
+      + row((oth ? 'That day' : 'Today') + ', what happens (primary)', d.block.n, d.line, false, mo.hex.n)
+      + row((oth ? 'That day' : 'Today') + ', how it ends (secondary)', d.hex.n, d.line, false, d.block.n)
       + '<div style="font-size:10px;color:#999;">Months: 12 whole months from the 中氣, month 1 from the Winter Solstice; line k of the annual rules months 2k−1 and 2k (odd = line k changed, even = also its correlate). Day: 5-day blocks from the day of the 中氣 (Lord of the Block). True solar time.</div>';
     return h;
   }

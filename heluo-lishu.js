@@ -629,7 +629,7 @@
     var r = x.rec, lon1 = parseFloat(($('longitude') || {}).value), utc1 = parseFloat(($('utc-offset') || {}).value) || 0;
     return { name: v, date: r.date, time: r.time, lon: isFinite(r.birthLon) ? r.birthLon : lon1, utc: isFinite(r.birthUtc) ? r.birthUtc : utc1, dst: !!r.birthDst, noGeo: !isFinite(r.birthLon) };
   }
-  root.xkdgHLPerson = function () { _fam = null; famBar(); var c = current(); $('hl-g').value = c ? genderGet(c.name) : ''; render(); };
+  root.xkdgHLPerson = function () { _fam = null; _nowT = null; famBar(); var c = current(); $('hl-g').value = c ? genderGet(c.name) : ''; render(); };
   root.xkdgHLGender = function () { if (_fam) { $('hl-g').value = _fam.s; return; } var c = current(); if (c) genderSet(c.name, $('hl-g').value); render(); };
 
   function compute(c, male) {
@@ -747,7 +747,7 @@
   root.xkdgHLFamousFind = function (v) { _famQ = String(v || ''); try { renderFam(); } catch (e) {} };
   root.xkdgHLFamous = function (i) {
     var x = (root.XKDG_HELUO_FAMOUS || [])[i]; if (!x) return;
-    _fam = x; $('hl-g').value = x.s; famBar(); root.xkdgHLTab('chart');
+    _fam = x; _nowT = null; $('hl-g').value = x.s; famBar(); root.xkdgHLTab('chart');
     try { var ov = $('hl-overlay'); if (ov) ov.scrollTop = 0; } catch (e) {}
   };
   root.xkdgHLFamousBack = function () { root.xkdgHLPerson(); };
@@ -1127,14 +1127,68 @@
       + 'Yin ' + N.earth + ' · average for ' + av.month + ' ' + av.yin + ' · <span style="color:' + col(rE) + ';">' + pc(rE) + ', ' + st(rE) + '</span><br>'
       + '<span style="color:#888;font-size:11px;">The average of the birth month decides. Fixed balance for reference only: yang 25 (' + sg(N.devHeaven) + '), yin 30 (' + sg(N.devEarth) + '), total 55 (' + sg(N.total - 55) + ').</span></div>';
   }
+  // «Now» with arrows (Edu 18/12/2026): move back and forth between the periods (the lines of 6 or 9 years), the years,
+  // the months, the 5-day blocks and the single days, to read the forecast of any date. _nowT = the date shown (UTC
+  // midnight of the calendar day), null = today. Only the «Now» box is drawn again, the page does not jump.
+  var _nowT = null, _nowCtx = null, _nowSec = 7, DAYMS = 86400000;
+  function nowToday() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function nowPe(t) { var d = new Date(t); return root.XKDGHeluoDSCore.pillarsTstNoon(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), _nowCtx.lon); }
+  function nowCycles() { var R = _nowCtx.A.R; return (R.cyclesXT || []).concat(R.cyclesHT || []).slice().sort(function (a, b) { return a.from - b.from; }); }
+  function nowBox() {
+    var NA = root.XKDGHeluoNatal, DC = root.XKDGHeluoDSCore, t = _nowT == null ? nowToday() : _nowT, today = t === nowToday();
+    var Pe = nowPe(t), pr = DC.predict(_nowCtx.A.R, Pe, _nowCtx.lon), d = new Date(t), iso = d.toISOString().slice(0, 10);
+    var BT = 'width:38px;height:30px;border:1px solid #b39ddb;border-radius:6px;background:#f3eefc;color:#4527a0;font-size:15px;cursor:pointer;padding:0;';
+    var row = function (k, name, txt) { return '<tr><td style="padding:2px 6px 2px 0;font-size:11px;color:#777;white-space:nowrap;">' + name + '</td>'
+      + '<td style="padding:2px 0;"><button title="Back" onclick="xkdgHLNow(\'' + k + '\',-1)" style="' + BT + '">◀</button></td>'
+      + '<td style="padding:2px 8px;font-size:12px;text-align:center;min-width:120px;">' + txt + '</td>'
+      + '<td style="padding:2px 0;"><button title="Forward" onclick="xkdgHLNow(\'' + k + '\',1)" style="' + BT + '">▶</button></td></tr>'; };
+    var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var dn = pr.none ? 0 : ((pr.daily.line - pr.daily.lord - 1) % 6 + 6) % 6 + 1;
+    var nav = '<div style="border:1px solid #d1c4e9;border-radius:8px;padding:6px 8px;margin:4px 0 8px;background:#faf8ff;"><table style="border-collapse:collapse;margin:0 auto;">'
+      + row('period', 'Period', pr.none ? '—' : '<b>line ' + pr.per.line + '</b> · age ' + pr.per.from + '–' + pr.per.to)
+      + row('year', 'Year', '<b>' + (pr.year || d.getUTCFullYear()) + '</b> · age ' + pr.age)
+      + row('month', 'Month', pr.none ? esc(Pe.month) : '<b>month ' + pr.month.index + '</b> ' + esc(Pe.month))
+      + row('block', 'Block', pr.none ? '—' : '<b>block ' + pr.daily.block.n + '</b> · day ' + dn + ' of 5')
+      + row('day', 'Day', '<b>' + WD[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + '</b> ' + esc(Pe.day))
+      + '</table><div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:5px;flex-wrap:wrap;">'
+      + '<button onclick="xkdgHLNow(\'today\',0)" style="padding:5px 12px;border:1px solid #b39ddb;border-radius:6px;background:' + (today ? '#5e35b1;color:#fff' : '#fff;color:#4527a0') + ';font-size:12px;cursor:pointer;">Today</button>'
+      + '<input type="date" value="' + iso + '" onchange="xkdgHLNow(\'date\',this.value)" style="padding:4px;border:1px solid #b39ddb;border-radius:6px;font-size:12px;"></div></div>';
+    return NA.nowHtml(_nowCtx.A, Pe, _nowCtx.lon, { nav: nav, date: today ? '' : iso });
+  }
+  root.xkdgHLNow = function (k, dir) {
+    if (!_nowCtx) return;
+    var t = _nowT == null ? nowToday() : _nowT, d = new Date(t), i, n;
+    try {
+      if (k === 'today') t = null;
+      else if (k === 'date') { var m = String(dir).match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return; t = Date.UTC(+m[1], +m[2] - 1, +m[3]); if (+m[1] < 100) { var dd = new Date(t); dd.setUTCFullYear(+m[1]); t = dd.getTime(); } }
+      else if (k === 'day') t += dir * DAYMS;
+      else if (k === 'block') t += dir * 5 * DAYMS;
+      else if (k === 'month') { // to the first day of the next / previous He Luo month (from the 中氣)
+        i = qiMonth(nowPe(t)).index; for (n = 0; n < 40 && qiMonth(nowPe(t)).index === i; n++) t += dir * DAYMS;
+        if (dir < 0) { i = qiMonth(nowPe(t)).index; for (n = 0; n < 40 && qiMonth(nowPe(t)).index === i; n++) t -= DAYMS; t += DAYMS; }
+      }
+      else if (k === 'year') { d.setUTCFullYear(d.getUTCFullYear() + dir); t = d.getTime(); }
+      else if (k === 'period') { // to the first year of the next / previous line
+        var C = nowCycles(), age = root.XKDGHeluoDSCore.predict(_nowCtx.A.R, nowPe(t), _nowCtx.lon).age, ix = -1, tg = null;
+        C.forEach(function (c, j) { if (age >= c.from && age <= c.to) ix = j; });
+        if (ix >= 0) tg = C[ix + dir]; else if (C.length) tg = dir < 0 && age > C[C.length - 1].to ? C[C.length - 1] : dir > 0 && age < C[0].from ? C[0] : null;
+        if (!tg) return;
+        d.setUTCFullYear(d.getUTCFullYear() + (tg.from - age)); t = d.getTime();
+      }
+      _nowT = (t != null && t === nowToday()) ? null : t;
+      var box = $('hl-now'); if (box) box.innerHTML = nowBox().replace(/>\d+ · (Now|On )/, '>' + _nowSec + ' · $1');
+    } catch (e) { var bx = $('hl-now'); if (bx) bx.insertAdjacentHTML('afterbegin', '<div style="color:#c0392b;font-size:12px;">This date could not be drawn: ' + esc(String(e && e.message || e)) + '</div>'); }
+  };
   function newNatalReading(R, male, lon) {
     var NA = root.XKDGHeluoNatal, DC = root.XKDGHeluoDSCore;
     if (!NA || !DC || !NJ() || !root.XKDG_HELUO_SCORES || !root.XKDG_HELUO_READINGS) return '<div style="font-size:12px;color:#999;margin-top:10px;">Loading the natal reading…</div>';
     try {
-      var A = NA.analyze(R, R.input.Pn, male), d = new Date(), nb = '';
-      try { nb = NA.nowHtml(A, DC.pillarsTstNoon(d.getFullYear(), d.getMonth() + 1, d.getDate(), lon), lon); } catch (e) { nb = ''; }
+      var A = NA.analyze(R, R.input.Pn, male), nb = '';
+      _nowCtx = { A: A, lon: lon };
+      try { nb = nowBox(); } catch (e) { nb = ''; }
+      var all = NA.html(A, nb ? '<div id="hl-now">' + nb + '</div>' : ''), ms = all.match(/>(\d+) · (?:Now|On )/); if (ms) _nowSec = +ms[1];
       return '<details open style="margin-top:12px;border:1px solid #d1c4e9;border-radius:8px;padding:8px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#4527a0;">Natal reading</summary>'
-        + NA.html(A, nb) + '</details>';
+        + all + '</details>';
     } catch (e) { return '<div style="font-size:12px;color:#c0392b;margin-top:10px;">Natal reading failed: ' + esc(e && e.message) + '</div>'; }
   }
   // which native hexagram (if any) the given one is opposite / inverse of
