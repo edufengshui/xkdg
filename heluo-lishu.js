@@ -598,8 +598,10 @@
         + '<div><label style="' + L + '">Sphere</label><select id="hl-sph" title="Read every active line for one sphere of life" onchange="xkdgHLSphere(this.value)" style="' + F + '">' + sphOpts() + '</select></div><span id="hl-sph-var">' + sphVarSel() + '</span>'
         + '</div><div style="display:flex;gap:4px;border-bottom:2px solid #d1c4e9;margin:4px 0 8px;">'
         + '<button id="hl-tab-chart" onclick="xkdgHLTab(\'chart\')" style="' + TB + '">Chart &amp; reading</button>'
-        + '<button id="hl-tab-ds" onclick="xkdgHLTab(\'ds\')" style="' + TB + '">Date Selection</button></div>'
-        + '<div id="hl-out"></div><div id="hl-ds" style="display:none;"></div>'
+        + '<button id="hl-tab-ds" onclick="xkdgHLTab(\'ds\')" style="' + TB + '">Date Selection</button>'
+        + '<button id="hl-tab-fam" onclick="xkdgHLTab(\'fam\')" style="' + TB + '">Famous</button></div>'
+        + '<div id="hl-fam-bar" style="display:none;"></div>'
+        + '<div id="hl-out"></div><div id="hl-ds" style="display:none;"></div><div id="hl-fam" style="display:none;"></div>'
         + '<div style="font-size:10px;color:#999;margin-top:10px;line-height:1.5;">Year pillar from the Winter Solstice; month, day and hour in true solar time at the birth place. Texts: He Luo Li Shu translations by Edu (64 hexagrams and 384 lines).</div></div>';
       document.body.appendChild(ov);
     }
@@ -614,6 +616,7 @@
     xkdgHLPerson();
   }
   function current() {
+    if (_fam) return { name: _fam.n, date: _fam.d, time: _fam.t, lon: _fam.lon, utc: _fam.utc, dst: !!_fam.dst, famous: true };
     var v = $('hl-p').value;
     if (!v) return null;
     if (v === '__A') {
@@ -626,8 +629,8 @@
     var r = x.rec, lon1 = parseFloat(($('longitude') || {}).value), utc1 = parseFloat(($('utc-offset') || {}).value) || 0;
     return { name: v, date: r.date, time: r.time, lon: isFinite(r.birthLon) ? r.birthLon : lon1, utc: isFinite(r.birthUtc) ? r.birthUtc : utc1, dst: !!r.birthDst, noGeo: !isFinite(r.birthLon) };
   }
-  root.xkdgHLPerson = function () { var c = current(); $('hl-g').value = c ? genderGet(c.name) : ''; render(); };
-  root.xkdgHLGender = function () { var c = current(); if (c) genderSet(c.name, $('hl-g').value); render(); };
+  root.xkdgHLPerson = function () { _fam = null; famBar(); var c = current(); $('hl-g').value = c ? genderGet(c.name) : ''; render(); };
+  root.xkdgHLGender = function () { if (_fam) { $('hl-g').value = _fam.s; return; } var c = current(); if (c) genderSet(c.name, $('hl-g').value); render(); };
 
   function compute(c, male) {
     var d = String(c.date).split('-').map(Number), t = String(c.time || '12:00').split(':').map(Number);
@@ -702,6 +705,52 @@
   }
   // Date Selection + cycle reading (heluo-ds.js with its text scores heluo-scores.js, 10/11/2026)
   var _dsLoading = false, _tab = 'chart', _chart = null;
+  // «Famous» tab (Edu, 18/12/2026): birth charts of well-known people, in alphabetical order, next to Date Selection.
+  // Choosing one shows HIS chart in «Chart & reading» (and in Date Selection); the saved people are not touched.
+  var _fam = null, _famLoading = false, _famQ = '';
+  function loadFamous() {
+    if (root.XKDG_HELUO_FAMOUS || _famLoading) return; _famLoading = true;
+    var sc = document.createElement('script'); sc.src = 'heluo-famous.js';
+    sc.onload = function () { try { renderFam(); } catch (e) {} };
+    sc.onerror = function () { _famLoading = false; var b = $('hl-fam'); if (b) b.innerHTML = '<div style="font-size:12px;color:#c0392b;">The list could not be loaded (offline?). Try again later.</div>'; };
+    document.head.appendChild(sc);
+  }
+  function famBar() {
+    var b = $('hl-fam-bar'), p = $('hl-p'), g = $('hl-g'); if (!b) return;
+    if (p) p.disabled = !!_fam; if (g) g.disabled = !!_fam;
+    if (!_fam) { b.style.display = 'none'; b.innerHTML = ''; return; }
+    b.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#5d4037;';
+    b.innerHTML = '<span>★ <b>' + esc(_fam.n) + '</b> · ' + esc(_fam.c) + ' · born ' + esc(_fam.d) + ' ' + esc(_fam.t) + (_fam.dst ? ' (summer time)' : '') + ', ' + esc(_fam.p) + '</span>'
+      + '<button onclick="xkdgHLFamousBack()" style="padding:4px 10px;border:1px solid #b39ddb;border-radius:5px;background:#fff;color:#4527a0;font-size:12px;cursor:pointer;">↩ Back to my chart</button>';
+  }
+  function renderFam() {
+    var box = $('hl-fam'); if (!box || _tab !== 'fam') return;
+    var A = root.XKDG_HELUO_FAMOUS;
+    if (!A) { box.innerHTML = '<div style="font-size:12px;color:#999;">Loading…</div>'; loadFamous(); return; }
+    if (!$('hl-fam-q')) {
+      box.innerHTML = '<input id="hl-fam-q" type="search" placeholder="Search a name or a category…" oninput="xkdgHLFamousFind(this.value)" style="width:100%;box-sizing:border-box;padding:7px;border:1px solid #b39ddb;border-radius:5px;font-size:13px;margin-bottom:6px;">'
+        + '<div id="hl-fam-list"></div>';
+      $('hl-fam-q').value = _famQ;
+    }
+    var q = _famQ.trim().toLowerCase(), last = '', n = 0, h = '';
+    A.forEach(function (x, i) {
+      if (q && (x.n + ' ' + x.k + ' ' + x.c).toLowerCase().indexOf(q) < 0) return;
+      var L = x.k.charAt(0).toUpperCase(); n++;
+      if (L !== last) { last = L; h += '<div style="font-size:11px;font-weight:700;color:#5e35b1;background:#f3eefc;padding:2px 8px;margin-top:4px;border-radius:4px;">' + L + '</div>'; }
+      var on = _fam === x;
+      h += '<div onclick="xkdgHLFamous(' + i + ')" style="display:flex;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid #eee;cursor:pointer;font-size:13px;' + (on ? 'background:#fff8e1;' : '') + '">'
+        + '<span><b>' + esc(x.k.split(',')[0]) + '</b>' + (x.n !== x.k ? ' <span style="color:#555;">· ' + esc(x.n) + '</span>' : '') + '</span>'
+        + '<span style="font-size:11px;color:#888;text-align:right;white-space:nowrap;">' + x.d.slice(0, 4).replace(/^0+/, '') + ' · ' + esc(x.c) + '</span></div>';
+    });
+    $('hl-fam-list').innerHTML = '<div style="font-size:11px;color:#888;margin-bottom:2px;">' + n + ' of ' + A.length + ' · tap a name to open the chart</div>' + (h || '<div style="font-size:12px;color:#888;padding:8px;">No name found.</div>');
+  }
+  root.xkdgHLFamousFind = function (v) { _famQ = String(v || ''); try { renderFam(); } catch (e) {} };
+  root.xkdgHLFamous = function (i) {
+    var x = (root.XKDG_HELUO_FAMOUS || [])[i]; if (!x) return;
+    _fam = x; $('hl-g').value = x.s; famBar(); root.xkdgHLTab('chart');
+    try { var ov = $('hl-overlay'); if (ov) ov.scrollTop = 0; } catch (e) {}
+  };
+  root.xkdgHLFamousBack = function () { root.xkdgHLPerson(); };
   function loadDS() {
     if ((root.XKDGHeluoDS && root.XKDG_HELUO_SCORES && root.XKDGHeluoNatal && root.XKDG_HELUO_READINGS) || _dsLoading) return; _dsLoading = true;
     // + natal reading with analysis (heluo-natal.js) and its strong/weak line readings (heluo-readings.js), 11/11/2026
@@ -712,22 +761,23 @@
     });
   }
   function tabStyle() {
-    ['chart', 'ds'].forEach(function (t) { var b = $('hl-tab-' + t); if (b) { b.style.background = t === _tab ? '#5e35b1' : '#f3eefc'; b.style.color = t === _tab ? '#fff' : '#4527a0'; } });
+    ['chart', 'ds', 'fam'].forEach(function (t) { var b = $('hl-tab-' + t); if (b) { b.style.background = t === _tab ? '#5e35b1' : '#f3eefc'; b.style.color = t === _tab ? '#fff' : '#4527a0'; } });
     if ($('hl-out')) $('hl-out').style.display = _tab === 'chart' ? '' : 'none';
     if ($('hl-ds')) $('hl-ds').style.display = _tab === 'ds' ? '' : 'none';
+    if ($('hl-fam')) $('hl-fam').style.display = _tab === 'fam' ? '' : 'none';
   }
   // If drawing a tab fails, say so in the tab instead of doing nothing (Edu 4/12/2026: «Date Selection non è cliccabile»).
   root.xkdgHLTab = function (t) {
     _tab = t; tabStyle();
     try { render(); } catch (e) {
-      try { var bx = $(t === 'ds' ? 'hl-ds' : 'hl-out'); if (bx) bx.innerHTML = '<div style="color:#c0392b;font-size:12px;line-height:1.5;">This tab could not be drawn: ' + esc(String(e && e.message || e)) + '<br><span style="color:#888;">Close and reopen the app; if it stays, send this line to Claude.</span></div>'; } catch (e2) {}
+      try { var bx = $(t === 'ds' ? 'hl-ds' : t === 'fam' ? 'hl-fam' : 'hl-out'); if (bx) bx.innerHTML = '<div style="color:#c0392b;font-size:12px;line-height:1.5;">This tab could not be drawn: ' + esc(String(e && e.message || e)) + '<br><span style="color:#888;">Close and reopen the app; if it stays, send this line to Claude.</span></div>'; } catch (e2) {}
     }
   };
   // Opened from the XKDG Date Selection (Edu, 11/11/2026: A and B inside XKDG). o.tab = 'chart' (natal reading) or 'ds';
   // o.ds = { purpose, from, to } (ISO dates) pre-fills the He Luo Date Selection and runs it, for the same days as the XKDG scan.
   var _dsPreset = null;
   root.openHeluoLishuFor = function (o) {
-    o = o || {}; _dsPreset = o.ds || null; _tab = o.tab === 'ds' ? 'ds' : 'chart';
+    o = o || {}; _dsPreset = o.ds || null; _tab = o.tab === 'ds' ? 'ds' : 'chart'; _fam = null;
     open();
     var sel = $('hl-p'); if (sel && sel.querySelector('option[value="__A"]') && sel.value !== '__A') { sel.value = '__A'; root.xkdgHLPerson(); }
     tabStyle(); render();
@@ -1103,6 +1153,7 @@
     return t;
   }
   function render() {
+    if (_tab === 'fam') { renderFam(); return; }
     var out = $('hl-out'), c = current();
     _chart = null;
     if (!c) { out.innerHTML = '<div style="font-size:12px;color:#888;">Load a person with birth date and hour (Person A or a saved person).</div>'; renderDS(); return; }
