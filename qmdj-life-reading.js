@@ -6,7 +6,7 @@
  * 22/11/2026 on three trial readings (Marilyn Monroe, Bill Gates, Princess Diana).
  *
  * Source: Edu's course "QMDJ Life Reading" — 01 Basic Concepts, 02 Guidelines,
- * 03a Charts Discussions, 04 Timing, 06 Areas of Life.
+ * 03a Charts Discussions, 04 Timing, 06 Areas of Life. Karma: "QMDJ Karma 1" (18/12/2026).
  *
  * Rules fixed by Edu (22/11/2026):
  *  - Host / Guest = Tian Pan stem against Di Pan stem. The Qi flow in the palace is a
@@ -18,7 +18,7 @@
  *    branches in characters.
  *
  * XKDGLifeReading.build({ chart, pillars, palace, male, birthYear }) ->
- *   { natal:[{t,x}], areas:[{t,x}], phases:[{t,x}], cycles:[...], year(y) -> {gz,lines} }
+ *   { natal:[{t,x}], areas:[{t,x}], karma:[{t,x}], phases:[{t,x}], cycles:[...], year(y) -> {gz,lines} }
  */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -85,7 +85,7 @@
   function build(inp) {
     var C = inp.chart, PS = inp.pillars, LP = inp.palace, male = !!inp.male;
     var P = C.palaces, lp = P[LP], lpEl = PEL[LP];
-    var out = { natal: [], areas: [], phases: [], cycles: [] };
+    var out = { natal: [], areas: [], karma: [], phases: [], cycles: [] };
     var T = function (t) { return pron(t, male); };
 
     function tian(p) { return [P[p].tiH, P[p].ti2H].filter(Boolean); }
@@ -486,6 +486,110 @@
       }
       out.areas.push({ t: 'Spiritual development', x: T(x.join(' ')) });
     })();
+
+    // =========================================================================
+    //  KARMA (Edu, 18/12/2026) — source: "QMDJ Karma 1.pptx" (QMDJ Life Reading - Karma)
+    // =========================================================================
+    // Two karmic palaces from the Life Palace:
+    //  - Xian Tian Life Palace: where the Life Palace trigram sits in the Xian Tian Ba Gua
+    //    (yin, store of karmic energy, health related);
+    //  - Hou Tian Life Palace: the palace of the trigram that the Xian Tian Ba Gua puts in the
+    //    Life Palace's place (yang qi, action oriented, wealth related).
+    // Read by timeliness in the birth month, by what they are to the Life Palace, and by the
+    // door, star and stems inside. Karmic indicators: a door or a star that belongs to the
+    // Xian Tian or Hou Tian palace of the palace where it sits (door = human actions, star =
+    // an event coming in time; door + star together are stronger, most of all in the Life Palace).
+    var XT_OF = { 1: 7, 8: 6, 3: 8, 4: 2, 9: 3, 2: 1, 7: 4, 6: 9 };
+    var HT_OF = { 1: 2, 8: 3, 3: 9, 4: 7, 9: 6, 2: 4, 7: 1, 6: 8 };
+    var DOOR_HOME = { Rest: 1, Death: 2, Injury: 3, Delusion: 4, Open: 6, Shocking: 7, Birth: 8, View: 9 };
+    var STAR_HOME = { Grass: 1, Rice: 2, Aggressor: 3, Assistant: 4, Heart: 6, Pillar: 7, Official: 8, Hero: 9 };
+    (function () {
+      var yb = PS.year.charAt(1);
+      function timely(p) {                                  // same measure as the Life Palace (block 1)
+        if (p === mq) return { very: true, strong: true, txt: 'very timely: it holds the month branch ' + mb };
+        var g = stageOf(PEL[p], mb), nm = PEL[p] === 'earth' ? g.name : 'at ' + g.name;
+        return { very: g.very, strong: g.strong, txt: (g.very ? 'very timely' : g.strong ? 'timely' : 'untimely') + ' (' + PEL[p] + ' ' + nm + ' in a ' + mb + ' month)' };
+      }
+      function inside(p, xt, tm) {
+        var x = 'Inside: ' + holdsAll(p) + ', ' + [P[p].tiH, P[p].diH].filter(Boolean).join(' over ') + '.';
+        var m = [];
+        if (p === zf) m.push('the Zhi Fu'); if (p === zs) m.push('the Zhi Shi');
+        if (PBR[p].indexOf(yb) >= 0) m.push('the Tai Sui ' + yb);
+        if (m.length) x += ' It has ' + list(m) + '.';
+        if (xt && tm.strong && PBR[p].indexOf(yb) >= 0) x += ' Timely and with the Tai Sui: an illustrious inheritance.';
+        if (voidPal[p]) x += ' (Void: ' + voidPal[p] + '.)';
+        return x;
+      }
+      // What the palace is to the Life Palace, and whether it helps the chart to find its balance.
+      function relation(p, tm) {
+        var r = R(p), x, help = false;
+        if (r === 'P') { x = 'It is at Parents: it feeds the Life Palace.'; help = tm.strong && !strong; if (strong) x += ' A strong Life Palace needs it less.'; }
+        else if (r === 'B') { x = 'It is at Brothers: the same element, it stands beside the Life Palace.'; help = tm.strong && !strong; }
+        else if (r === 'O') {
+          x = 'It is {his} Output.'; help = tm.strong && strong;
+          x += strong ? ' With a timely Life Palace the Output is welcome.' : (tm.strong ? ' On a weak Life Palace a strong Output drains {him}.' : ' The Life Palace has little to give it.');
+        } else if (r === 'W') {
+          x = 'It is at Wealth: the Life Palace controls it.'; help = tm.strong && strong;
+          if (!strong) x += tm.strong ? ' It is stronger than the Life Palace: hard for {him} to manage.' : ' A weak Life Palace has little grip on it.';
+        } else {
+          x = 'It is at Officer/Ghost: it controls the Life Palace, and it is power related.'; help = tm.strong && strong;
+          if (!strong && tm.strong) {
+            var br = parents.filter(function (q) { return !voidPal[q]; }); if (!br.length) br = parents;
+            if (br.length) {
+              var lead = br.filter(function (q) { return q === zs || q === zf; });
+              x += ' ' + list(br.map(function (q) { return TRI[q]; })) + (br.length > 1 ? ' bridge' : ' bridges') + ' it to the Life Palace'
+                + (lead.length ? ', with the ' + (lead[0] === zs ? 'Zhi Shi' : 'Zhi Fu') + ' in ' + TRI[lead[0]] : '') + ': its strength can reach {him} as nourishment.';
+              help = true;
+            } else x += ' Nothing bridges it to the Life Palace: it weighs on {him}.';
+          }
+        }
+        return { x: x, help: help };
+      }
+      function palace(p, xt) {
+        var tm = timely(p), rl = relation(p, tm);
+        var x = (xt
+          ? TRI[LP] + ' sits in ' + TRI[p] + ' in the Xian Tian Ba Gua. This is where the Life Palace was before birth: the store of karmic energy (yin), what {he} inherits, {his} inner abilities, natural skills and status. It is health related.'
+          : 'In the Xian Tian Ba Gua the place of ' + TRI[LP] + ' holds the trigram ' + TRI[p] + '. This palace is the reservoir of {his} yang qi, the energy behind the Life Palace in this life: the kind of action {he} is naturally attuned to when {he} pursues a goal. It is wealth related.')
+          + ' It is ' + tm.txt + '. ' + rl.x + ' ' + inside(p, xt, tm) + ' ';
+        if (xt) x += rl.help ? 'It helps the chart to find its balance: a good life and, possibly, good health.' : 'It does not help the chart to find its balance.';
+        else x += rl.help ? 'It helps the chart to find its balance: {he} knows when and how to act, and good wealth is possible.' : 'It does not help the chart to find its balance.';
+        out.karma.push({ t: (xt ? 'Xian Tian Life Palace' : 'Hou Tian Life Palace') + ' · ' + TRI[p], x: T(x) });
+      }
+      var XT = XT_OF[LP], HT = HT_OF[LP];
+      palace(XT, true); palace(HT, false);
+
+      // ---- karmic indicators --------------------------------------------------
+      function kind(home, p) { return home === XT_OF[p] ? 'Xian Tian' : home === HT_OF[p] ? 'Hou Tian' : ''; }
+      function marks(p) {
+        var a = [], d = door(p), k;
+        if (d && (k = kind(DOOR_HOME[d], p))) a.push({ n: d, what: 'door', k: k, home: DOOR_HOME[d] });
+        [P[p].star, P[p].star2].filter(Boolean).forEach(function (st) { if ((k = kind(STAR_HOME[st], p))) a.push({ n: st, what: 'star', k: k, home: STAR_HOME[st] }); });
+        return a;
+      }
+      function say(a) { return list(a.map(function (m) { return m.n + ' (' + m.what + ', ' + m.k + ' of the palace)'; })); }
+      function both(a) { return a.some(function (m) { return m.what === 'door'; }) && a.some(function (m) { return m.what === 'star'; }); }
+      var x = [], own = marks(LP), others = ALL.filter(function (p) { return p !== LP && marks(p).length; });
+      if (!own.length && !others.length) x.push('No door and no star sits in a karmic position in this chart.');
+      else {
+        x.push('A door or a star is a karmic indicator when it belongs to the Xian Tian or to the Hou Tian palace of the palace where it sits. A door points to human actions, a star to an event that comes in time.');
+        if (own.length) {
+          x.push('The Life Palace itself holds ' + say(own) + ': ' + (both(own) ? 'door and star together, a strong karmic indicator.' : 'a karmic indicator that marks {his} life directly.'));
+          if (both(own)) {
+            var src = []; own.forEach(function (m) { if (src.indexOf(m.home) < 0 && marks(m.home).length) src.push(m.home); });
+            if (src.length) x.push('The palace' + (src.length > 1 ? 's' : '') + ' they come from, ' + list(src.map(function (h) { return TRI[h] + ' (' + list(marks(h).map(function (m) { return m.n; })) + ')'; }))
+              + ', ' + (src.length > 1 ? 'hold karmic indicators' : 'holds a karmic indicator') + ' too: this makes the configuration more relevant.');
+          }
+        }
+        others.forEach(function (p) {
+          var a = marks(p), tg = [];
+          if (p === XT) tg.push('the Xian Tian Life Palace'); if (p === HT) tg.push('the Hou Tian Life Palace');
+          x.push(TRI[p] + ' (' + relName(p) + (tg.length ? ', ' + tg.join(', ') : '') + '): ' + say(a) + (both(a) ? ', a strong configuration' : '') + '.');
+        });
+        if (others.length) x.push('Each of them is read for what its palace is to the Life Palace.');
+      }
+      out.karma.push({ t: 'Karmic indicators', x: T(x.join(' ')) });
+    })();
+
 
     // =========================================================================
     //  TIMING (04)

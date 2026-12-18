@@ -14,6 +14,7 @@
  * Checked against the course examples: Marilyn Monroe (癸巳 辛酉 癸巳 丙寅, Life Palace
  * Kan), Bill Gates (辛亥 壬戌 丙戌 乙未), J. D. Rockefeller (壬子 壬戌 辛未 己亥, Kan).
  *
+ * 18/12/2026: box "Karma" (Xian Tian / Hou Tian Life Palace, karmic indicators).
  * Session 59: under the chart, the written reading of qmdj-life-reading.js (the chart, areas
  * of life, timing), composed from the chart data with no AI call.
  *
@@ -127,7 +128,7 @@
       + sub('Periods of life') + sec(r.phases)
       + sub('Zhi Fu cycles (age · years)') + cyc
       + ((r.trigger || r.geng) ? sub('Years to watch') + '<div style="font-size:12.5px;line-height:1.4;">' + esc([r.trigger, r.geng].filter(Boolean).join(' ')) + '</div>' : '');
-    return head + box('The chart', sec(r.natal, true), true) + box('Areas of life', sec(r.areas)) + box('Timing', timing);
+    return head + box('The chart', sec(r.natal, true), true) + box('Areas of life', sec(r.areas)) + (r.karma && r.karma.length ? box('Karma', sec(r.karma)) : '') + box('Timing', timing);
   }
   function yearOut(d) {
     var inp = $('qlife-year'), out = $('qlife-yearout'); if (!inp || !out || !_read) return;

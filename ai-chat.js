@@ -815,7 +815,7 @@
     '',
     '📊 CHARTS (a window with three groups)',
     '- "Any date · follows the main calendar": 🎲 QMDJ chart · 🀄 Da Liu Ren chart · 📆 QMDJ Day chart · 🗓 QMDJ Month chart · 🧩 QMDJ Multiple charts.',
-    '- "Birth charts": 👤 QMDJ Life chart (and, where enabled, ☯ He Luo Li Shu 河洛理數).',
+    '- "Birth charts": 👤 QMDJ Life chart (under the chart, where enabled, "📖 Life reading" with the boxes The chart · Areas of life · Karma · Timing) and, where enabled, ☯ He Luo Li Shu 河洛理數.',
     '- "On the luopan · current house": 🏠 QMDJ Li Qi · Flying Pan (under the chart: 🏷 Rooms, Interpretation) · ☀️🌙 Sun & Moon formula · 🧭 Tai Sui · Sha (year) · ▦ Flying star chart · ✳️ QMDJ annual chart · ✳️ QMDJ annual chart · ring · 🏠 QMDJ Li Qi · ring · 🀄 DLR annual chart.',
     '',
     '🧭 DIRECTIONS',
