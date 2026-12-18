@@ -68,7 +68,7 @@
     { n: 'Michelangelo', k: 'Michelangelo', s: 'M', d: '1475-03-06', t: '01:45', p: 'Caprese (Arezzo), Italy', lon: 11.98, utc: 0.799, c: 'Artists' },
     { n: 'Marilyn Monroe', k: 'Monroe', s: 'F', d: '1926-06-01', t: '09:30', p: 'Los Angeles, USA', lon: -118.24, utc: -8, c: 'Movie Stars / Celebrities' },
     { n: 'Wolfgang Amadeus Mozart', k: 'Mozart', s: 'M', d: '1756-01-27', t: '20:00', p: 'Salzburg, Austria', lon: 13.05, utc: 0.87, c: 'Composers' },
-    { n: 'Elon Musk', k: 'Musk', s: 'M', d: '1971-06-28', t: '07:30', p: 'Pretoria, South Africa', lon: 28.19, utc: 2, c: 'Business Magnates' },
+    { n: 'Elon Musk', k: 'Musk', s: 'M', d: '1971-06-28', t: '06:30', p: 'Pretoria, South Africa', lon: 28.19, utc: 2, c: 'Business Magnates', note: 'hour 丁卯 from Edu\'s chart; the clock time is only indicative' },
     { n: 'Nicholas II of Russia', k: 'Nicholas II', s: 'M', d: '1868-05-18', t: '12:15', p: 'St. Petersburg, Russia', lon: 30.4, utc: 2.027, c: 'Royals' },
     { n: 'Chester W. Nimitz', k: 'Nimitz', s: 'M', d: '1885-02-24', t: '14:00', p: 'Fredericksburg TX, USA', lon: -98.87, utc: -6, c: 'Generals / Strategists' },
     { n: 'Rudolf Nureyev', k: 'Nureyev', s: 'M', d: '1938-03-17', t: '13:00', p: 'Irkutsk, Russia', lon: 104.3, utc: 8, c: 'Dancers' },

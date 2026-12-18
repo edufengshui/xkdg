@@ -720,7 +720,7 @@
     if (p) p.disabled = !!_fam; if (g) g.disabled = !!_fam;
     if (!_fam) { b.style.display = 'none'; b.innerHTML = ''; return; }
     b.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#5d4037;';
-    b.innerHTML = '<span>★ <b>' + esc(_fam.n) + '</b> · ' + esc(_fam.c) + ' · born ' + esc(_fam.d) + ' ' + esc(_fam.t) + (_fam.dst ? ' (summer time)' : '') + ', ' + esc(_fam.p) + '</span>'
+    b.innerHTML = '<span>★ <b>' + esc(_fam.n) + '</b> · ' + esc(_fam.c) + ' · born ' + esc(_fam.d) + ' ' + esc(_fam.t) + (_fam.dst ? ' (summer time)' : '') + ', ' + esc(_fam.p) + (_fam.note ? ' <span style="color:#8d6e63;">(' + esc(_fam.note) + ')</span>' : '') + '</span>'
       + '<button onclick="xkdgHLFamousBack()" style="padding:4px 10px;border:1px solid #b39ddb;border-radius:5px;background:#fff;color:#4527a0;font-size:12px;cursor:pointer;">↩ Back to my chart</button>';
   }
   function renderFam() {
