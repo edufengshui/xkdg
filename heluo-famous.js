@@ -103,6 +103,7 @@
     { n: 'Mother Teresa', k: 'Teresa', s: 'F', d: '1910-08-26', t: '14:25', p: 'Skopje, Macedonia', lon: 21.43, utc: 1.429, c: 'Spiritual Leaders' },
     { n: 'Nikola Tesla', k: 'Tesla', s: 'M', d: '1856-07-10', t: '11:00', p: 'Smiljan (Gospić), Croatia', lon: 15.32, utc: 1.021, c: 'Science / Genius' },
     { n: 'Lev Tolstoy', k: 'Tolstoy', s: 'M', d: '1828-09-09', t: '22:52', p: 'Tula, Russia', lon: 37.52, utc: 2.501, c: 'Writers / Directors' },
+    { n: 'Donald Trump', k: 'Trump', s: 'M', d: '1946-06-14', t: '10:54', p: 'Jamaica (Queens), New York, NY USA', lon: -73.8, utc: -5, dst: 1, c: 'Politicians' },
     { n: 'Mike Tyson', k: 'Tyson', s: 'M', d: '1966-06-30', t: '15:30', p: 'Brooklyn NY USA', lon: -73.95, utc: -5, dst: 1, c: 'Sports Figures' },
     { n: 'Vincent van Gogh', k: 'Van Gogh', s: 'M', d: '1853-03-30', t: '11:00', p: 'Zundert, Netherlands', lon: 4.66, utc: 0.311, c: 'Artists' },
     { n: 'Gianni Versace', k: 'Versace', s: 'M', d: '1946-12-02', t: '06:00', p: 'Reggio Calabria, Italy', lon: 15.65, utc: 1, c: 'Fashion' },
