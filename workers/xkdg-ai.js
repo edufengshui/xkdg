@@ -77,9 +77,25 @@ function dayKey(d) {
   try { return new Intl.DateTimeFormat('en-CA', { timeZone: DAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d || new Date()); }
   catch (e) { return (d || new Date()).toISOString().slice(0, 10); }
 }
+// Edu 19/12/2026: a higher (or lower) daily limit for single people WITHOUT rewriting the
+// LICENCES secret: plain-text Worker variable AI_CAP = "name:usd, name:usd" (name = the "n"
+// of the licence, case ignored), e.g. "Chee:2". "ai" inside LICENCES still wins.
+function capByName(env, name) {
+  if (!name || !env || !env.AI_CAP) return null;
+  const want = String(name).trim().toLowerCase();
+  for (const part of String(env.AI_CAP).split(',')) {
+    const i = part.lastIndexOf(':');
+    if (i < 1) continue;
+    const v = Number(part.slice(i + 1).trim().replace('$', ''));
+    if (part.slice(0, i).trim().toLowerCase() === want && isFinite(v) && v >= 0) return v;
+  }
+  return null;
+}
 function capFor(env, sid) {
   const hit = sid ? licences(env).find(c => c.h === sid) : null;
   if (hit && hit.ai != null && isFinite(Number(hit.ai))) return Number(hit.ai);
+  const byName = hit ? capByName(env, hit.n) : null;
+  if (byName != null) return byName;
   return DAILY_CAP_USD;
 }
 // Minutes until the next midnight in DAY_TZ (for the message).
@@ -419,7 +435,7 @@ async function statsPage(env, month) {
     + 'tfoot td{font-weight:bold;background:#f8f5ee}a{color:#1565c0;text-decoration:none;margin-right:12px}'
     + '</style>'
     + '<h1>\uD83E\uDDE0 XKDG \u00b7 AI usage \u2014 ' + ym + '</h1>'
-    + '<div class=sub>Day limit: $' + DAILY_CAP_USD.toFixed(2) + ' per licence (Italian day, override with "ai" in LICENCES) \u00b7 ' + link(prev, '\u2190 ' + prev) + link(next, next + ' \u2192') + ' \u00b7 ' + rows.length + ' user(s) \u00b7 '
+    + '<div class=sub>Day limit: $' + DAILY_CAP_USD.toFixed(2) + ' per licence (Italian day, override with the variable AI_CAP, e.g. "Chee:2", or "ai" in LICENCES) \u00b7 ' + link(prev, '\u2190 ' + prev) + link(next, next + ' \u2192') + ' \u00b7 ' + rows.length + ' user(s) \u00b7 '
     + '<a href="?wipe&token=' + encodeURIComponent(statsToken(env)) + '&month=' + ym + '" style="color:#c0392b">wipe ' + ym + '</a></div>'
     + '<table><thead><tr><th>Student</th><th class=n>Questions</th><th class=n>Fresh in</th><th class=n>Cache read</th><th class=n>Cache write</th><th class=n>Cache&nbsp;hit</th><th class=n>Tokens out</th><th class=n>Cost</th><th class=n>Today</th><th>First use</th><th>Last use</th></tr></thead>'
     + '<tbody>' + body + '</tbody>'
