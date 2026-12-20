@@ -1,5 +1,14 @@
 /**
- * xkdg-shelly (v7) — Cloudflare Worker — Edu's devices (Tuoro + Vienna) + STUDENT plugs
+ * xkdg-shelly (v8) — Cloudflare Worker — Edu's devices (Tuoro + Vienna) + STUDENT plugs
+ *
+ * v8 (Edu, 20/12/2026) — SHELLY CLOUD API v2. Since 18/12/2026 Shelly's legacy control
+ *   endpoint (/device/relay/control) answers HTTP 401 to cloud keys issued before its
+ *   password reset, while the app keeps working: every scheduled switch failed ("the
+ *   command failed (HTTP 401)" / "the plug did not change state"). Commands now go through
+ *   the documented v2 API (/v2/devices/api/set/switch, JSON, same cloud key), the plug is
+ *   read back through /v2/devices/api/get; the legacy endpoints stay as a fallback. An
+ *   alert now also carries Shelly's own error name (DEVICE_OFFLINE, …). NOTE: the cloud
+ *   key changes whenever the Shelly password changes — then SHELLY_KEY must be updated.
  *
  * v7 (Edu, session 38) — STUDENTS, each with HIS OWN Shelly Cloud account:
  *   POST ?register  JSON { licence, house, label, host, key, id }   (no token needed)
@@ -316,20 +325,55 @@ async function shellyDo(host, key, id, path, extraBody) {
   return { httpStatus: res.status, ok: res.ok && data && data.isok !== false, data };
 }
 
+// ── v8: Shelly Cloud Control API v2 (JSON body, key in the query string, 1 request/second) ──
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SHELLY_GAP_MS = 1100;
+async function shellyV2(host, key, path, body) {
+  const res = await fetch(`https://${host}${path}?auth_key=${encodeURIComponent(key)}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const txt = await res.text().catch(() => '');
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = { raw: txt.slice(0, 300) }; }
+  const err = (data && !Array.isArray(data) && typeof data.error === 'string') ? data.error : '';
+  return { httpStatus: res.status, ok: res.status === 200 && !err, data, error: err };
+}
+// The v2 "get" answer of one device, reshaped like the legacy /device/status so relayIsOn reads both.
+function v2StatusData(data, id) {
+  const list = Array.isArray(data) ? data : (data && Array.isArray(data.devices) ? data.devices : (data && data.id ? [data] : []));
+  const want = String(id).toLowerCase();
+  const d = list.find(x => x && String(x.id).toLowerCase() === want) || list[0];
+  if (!d) return null;
+  return { isok: true, data: { online: !!d.online, device_status: d.status || {} } };
+}
 async function control(env, turn, channel, dev, s) {
   const c = conn(env, dev, s);
+  let v2 = null;
+  try { v2 = await shellyV2(c.host, c.key, '/v2/devices/api/set/switch', { id: String(c.id).toLowerCase(), channel: Number(channel || 0), on: turn === 'on' }); }
+  catch (e) { v2 = { httpStatus: 0, ok: false, data: null, error: 'NETWORK' }; }
+  if (v2.ok) return { ...v2, id_format_used: 'v2' };
+  // Legacy fallback (deprecated by Shelly; refused with 401 for old keys since 18/12/2026).
+  await sleep(SHELLY_GAP_MS);
   const body = { channel: String(channel || 0), turn };
   let r = await shellyDo(c.host, c.key, c.id, '/device/relay/control', body);
   let used = 'hex';
-  if (!r.ok && c.dec) { r = await shellyDo(c.host, c.key, c.dec, '/device/relay/control', body); used = 'decimal'; }
-  return { ...r, id_format_used: used };
+  if (!r.ok && c.dec) { await sleep(SHELLY_GAP_MS); r = await shellyDo(c.host, c.key, c.dec, '/device/relay/control', body); used = 'decimal'; }
+  if (r.ok) return { ...r, id_format_used: used };
+  return { ...v2, legacy_http: r.httpStatus, id_format_used: 'v2' };     // both refused: report what v2 said
 }
-async function status(env, dev, s) {
-  const c = conn(env, dev, s);
+async function statusOf(c) {
+  let v2 = null;
+  try {
+    v2 = await shellyV2(c.host, c.key, '/v2/devices/api/get', { ids: [String(c.id).toLowerCase()], select: ['status'] });
+    if (v2.ok) { const sd = v2StatusData(v2.data, c.id); if (sd && relayIsOn(sd) !== null) return { httpStatus: 200, ok: true, data: sd, via: 'v2' }; }
+  } catch (e) { v2 = { httpStatus: 0, ok: false, data: null, error: 'NETWORK' }; }
+  await sleep(SHELLY_GAP_MS);
   let r = await shellyDo(c.host, c.key, c.id, '/device/status', null);
-  if (!r.ok && c.dec) r = await shellyDo(c.host, c.key, c.dec, '/device/status', null);
-  return r;
+  if (!r.ok && c.dec) { await sleep(SHELLY_GAP_MS); r = await shellyDo(c.host, c.key, c.dec, '/device/status', null); }
+  if (r.ok) return { ...r, via: 'legacy' };
+  if (v2 && v2.ok) return { httpStatus: 200, ok: true, data: v2StatusData(v2.data, c.id) || { isok: true, data: {} }, via: 'v2' };
+  return { ...r, v2_http: v2 ? v2.httpStatus : 0, v2_error: v2 ? v2.error : '' };
 }
+async function status(env, dev, s) { return statusOf(conn(env, dev, s)); }
 
 // ── v7: daily email subscriptions ────────────────────────────────────────────
 async function subIndex(env) { try { return JSON.parse(await env.XKDG_KV.get(SUB_INDEX) || '[]'); } catch (e) { return []; } }
@@ -410,9 +454,9 @@ async function register(env, b) {
   // Test the plug with the student's own account before storing anything.
   const probe = { conn: { host, key, id, label } };
   let st;
-  try { st = await shellyDo(host, key, id, '/device/status', null); } catch (e) { st = { ok: false, httpStatus: 0, data: null }; }
+  try { st = await statusOf({ host, key, id }); } catch (e) { st = { ok: false, httpStatus: 0, data: null }; }
   if (!st.ok) {
-    const msg = (st.data && st.data.errors) ? JSON.stringify(st.data.errors) : ('HTTP ' + st.httpStatus);
+    const msg = (st.data && st.data.errors) ? JSON.stringify(st.data.errors) : ('HTTP ' + st.httpStatus + (st.v2_error ? ' ' + st.v2_error : ''));
     return json({ ok: false, error: 'Shelly Cloud refused: ' + msg + '. Check server, key and Device ID.' }, 502);
   }
 
@@ -654,6 +698,7 @@ export default {
 
         // Did it actually happen? Read the plug back rather than trusting the call.
         let verified = null;
+        await sleep(SHELLY_GAP_MS);                     // Shelly: one request per second
         try {
           const st = await status(env, dev, s);
           const isOn = relayIsOn(st.data);
@@ -671,7 +716,7 @@ export default {
             s.alerts.unshift({
               at: now, scheduledTs: target.ts, turn: target.turn, attempts: att + 1,
               reason: (verified === false) ? 'the plug did not change state'
-                    : (!r.ok ? ('the command failed (HTTP ' + r.httpStatus + ')') : 'unverified'),
+                    : (!r.ok ? ('the command failed (HTTP ' + r.httpStatus + (r.error ? ' ' + r.error : '') + ')') : 'unverified'),
             });
             s.alerts = s.alerts.slice(0, MAX_ALERTS);
             s.lastFire.attempts = MAX_ATTEMPTS;                   // stop retrying this slot
