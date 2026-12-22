@@ -1815,7 +1815,7 @@
           house: { type: 'string', description: 'Which plug to program: the aquarium of tuoro / vienna, or a STUDENT house whose Shelly plug was connected in the app (house card \u2630 \u2192 \ud83d\udd0c Aquarium plug; use the house name as saved \u2014 get_app_state.shelly_houses lists them), or a Vienna bedroom FOUNTAIN on its own Shelly: vienna-letto = Fountain A (bed, 222°, by DAY only), vienna-porta = Fountain B (bedroom door, 227°, by NIGHT only). A fountain plan (session 57) gives ONE switch-on EVERY day: A like the Vienna aquarium (best positive hour Mao..Xu, Mao when none, OFF at the start of Hai), B the opposite (best positive hour Hai..Mao, Hai when none, OFF at the start of Chen); positive = the fountain hexagram communicates with the hour and/or the day. It runs to the next solar month.' },
           mode: { type: 'string', enum: ['block', 'windows'], description: 'How the light is scheduled. "block" (DEFAULT, the long-standing behaviour) = ONE hour per day, light stays ON until 23:00, blocks can span several days. "windows" = the light is ON only for the two hours of EACH favourable hour of the day and is switched off in between; several windows a day are normal, and consecutive favourable hours are merged into one longer window. Use "windows" only when the user asks for it for that house. FOUNTAINS too (Edu, 22/12/2026): with "windows" a fountain is ON for the two hours of EVERY positive hour (water hexagram \u2194 hour pillar), day or night, with no day / night limit. With "windows" always pass days (10 when the user says "per dieci giorni"): after those days the usual rule of that house / fountain is appended automatically until the new month (after_the_windows in the result: say it).' },
           any_hour: { type: 'boolean', description: 'AQUARIUM, with mode "windows": true = no day / night limit, the night hours get their window too (the Vienna aquarium is day-only otherwise). Pass true when the user says the limit is lifted ("non c\'\u00e8 pi\u00f9 il limite diurno e notturno", "anche di notte").' },
-          hour_rule: { type: 'string', enum: ['full', 'any'], description: 'FOUNTAINS with mode "windows": which hours count as positive. "full" (default) = the water hexagram communicates with the hour pillar in BOTH Elements and Periods (about 1-4 hours a day). "any" = any single link, family included (9-11 hours a day: nearly always on). Use "any" only if the user asks for it.' },
+          hour_rule: { type: 'string', enum: ['either', 'full', 'any'], description: 'FOUNTAINS with mode "windows": which hours count as positive. OMIT it (default "either", Edu\'s rule of 22/12/2026) = the water hexagram communicates with the hour pillar in the Elements OR in the Periods, one is enough. "full" = both Elements and Periods. "any" = a shared family alone counts too. Pass a value only if the user asks for it. Tell the user hours_on_total and the windows per day.' },
           then_normal: { type: 'boolean', description: 'With mode "windows" + days: false = do NOT append the usual rule after the windows (the plan then ends with the last window). Default true.' },
           days: { type: 'integer', description: 'OMIT it (default): the plan runs until the EXACT start of the next solar month (next Jie), Edu\'s rule. Pass a number only if the user asks for a specific number of days.' },
           hour: { type: 'string', description: 'FOUNTAINS only (vienna-letto / vienna-porta). The user CHOOSES the Chinese hour of ONE switch-on instead of the best hour of the rule: zi, chou, yin, mao, chen, si, wu, wei, shen, you, xu, hai. Use it whenever the user asks to switch a fountain on at a given hour ("accendi la fontana all\'ora Zi", "programma l\'accensione a Chou stanotte"): the user\'s choice wins, never refuse it because the rule picked another hour. It must be an hour of that fountain\'s period (A: mao..xu, B: hai, zi, chou, yin, mao). It applies to ONE period only: the first one of the plan (today / tonight), or the one of hour_date; every other day keeps the rule. The row comes back with forced_hour:true and positive:true/false (say plainly when the chosen hour is not a positive one). OFF stays at the end of the period.' },
@@ -7853,16 +7853,19 @@
     // modo anche diverse ore durante il giorno o la notte. Stessa cosa per le fontanelle A e B. Non c'è
     // più il limite diurno e notturno." The fountain is ON only for the two hours of EACH positive hour,
     // any of the twelve, day or night, and OFF in between; touching hours are merged. Here an hour is
-    // positive only when the water hexagram communicates with the HOUR pillar itself, and in BOTH
-    // dimensions, Elements AND Periods (hour_rule 'full', the default: 1-4 hours a day). Measured on
-    // 22-31/12/2026: a link in one dimension or by family alone (hour_rule 'any') holds for 9-11 hours
-    // out of 12, i.e. the fountain would be on nearly all day, which is not what "only the positive
-    // hours" asks. CHOICE OF CLAUDE, to be confirmed by Edu. `days` = how many days from today (default
+    // positive when the water hexagram communicates with the HOUR pillar itself (see hRule below for
+    // how: Edu decided it the same morning). `days` = how many days from today (default
     // 10); after them the usual rule of this fountain takes over again until the new month, so the
     // plan never just runs out (then_normal:false to stop at the last window).
     if (String(input.mode || '').toLowerCase() === 'windows') {
       var wDays = Math.max(1, parseInt(input.days, 10) || 10);
-      var anyRule = String(input.hour_rule || 'full').toLowerCase() === 'any';
+      // Edu 22/12/2026 08:30, asked whether Elements AND Periods are both needed: "Anche solo con i periodi
+      // o gli elementi". So the default is 'either': a link with the hour in the Elements OR in the Periods
+      // (Hetu, Adding 5/10/15, Pure Qi). A shared family alone is not counted (he named only Elements and
+      // Periods; 'any' adds it). 'full' = both dimensions.
+      var hRule = String(input.hour_rule || 'either').toLowerCase();
+      if (['either', 'full', 'any'].indexOf(hRule) < 0) hRule = 'either';
+      var anyRule = hRule === 'any';
       var endW = _civilToEpoch(_isoPlus(start, wDays), 0, utc), winsW = [], perDay = {};
       for (var wi = 0; wi <= wDays; wi++) {
         var Dw = _isoPlus(start, wi);
@@ -7873,8 +7876,8 @@
           if (offW <= nowT || onW >= endW) continue;
           var rw = null; try { rw = _ftRank(Dw, kw); } catch (e) {}
           var whw = (rw && rw.wh) || [];
-          var okW = anyRule ? whw.length > 0
-                            : (whw.some(function (x) { return /Elements/.test(x); }) && whw.some(function (x) { return /Periods/.test(x); }));
+          var elW = whw.some(function (x) { return /Elements/.test(x); }), peW = whw.some(function (x) { return /Periods/.test(x); });
+          var okW = anyRule ? whw.length > 0 : (hRule === 'full' ? (elW && peW) : (elW || peW));
           if (!okW) continue;                                                // the hour itself must talk with the water hexagram
           winsW.push({ date: Dw, onTs: Math.max(onW, nowT), offTs: Math.min(offW, endW), parts: [{ k: kw, branch: rw.branch, day: rw.day, via: rw.via, score: rw.score }] });
         }
@@ -7915,9 +7918,10 @@
         placement: { facing: F.facing, water: F.water, water_hexagram: W.hex },
         rule: 'WINDOWS (Edu, 22/12/2026): ON only for the two hours of each POSITIVE hour, day or night, OFF in between; hours that touch are one window. '
           + 'Positive hour = water hex ' + W.hex + ' communicates with the HOUR pillar ' + (anyRule
-              ? 'in any way (Hetu, Adding 5/10/15, Pure Qi, shared family): most hours of the day qualify.'
-              : 'in BOTH Elements AND Periods (Hetu, Adding 5/10/15 or Pure Qi in each).') + ' No day / night limit.',
-        hour_rule: anyRule ? 'any' : 'full',
+              ? 'in any way (Hetu, Adding 5/10/15, Pure Qi, shared family).'
+              : hRule === 'full' ? 'in BOTH Elements AND Periods (Hetu, Adding 5/10/15 or Pure Qi in each).'
+              : 'in the Elements OR in the Periods (Hetu, Adding 5/10/15 or Pure Qi): one of the two is enough (Edu, 22/12/2026).') + ' No day / night limit.',
+        hour_rule: hRule, hours_on_total: Math.round(schedW.reduce(function (a, x) { return a + (x.offTs - x.onTs); }, 0) / 3600000),
         days: wDays, from: start, windows_end_local: new Date(endW).toString(),
         windows_count: schedW.length, windows_per_day: perDay,
         after_the_windows: afterW || undefined,
