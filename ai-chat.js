@@ -1813,7 +1813,10 @@
         type: 'object',
         properties: {
           house: { type: 'string', description: 'Which plug to program: the aquarium of tuoro / vienna, or a STUDENT house whose Shelly plug was connected in the app (house card \u2630 \u2192 \ud83d\udd0c Aquarium plug; use the house name as saved \u2014 get_app_state.shelly_houses lists them), or a Vienna bedroom FOUNTAIN on its own Shelly: vienna-letto = Fountain A (bed, 222°, by DAY only), vienna-porta = Fountain B (bedroom door, 227°, by NIGHT only). A fountain plan (session 57) gives ONE switch-on EVERY day: A like the Vienna aquarium (best positive hour Mao..Xu, Mao when none, OFF at the start of Hai), B the opposite (best positive hour Hai..Mao, Hai when none, OFF at the start of Chen); positive = the fountain hexagram communicates with the hour and/or the day. It runs to the next solar month.' },
-          mode: { type: 'string', enum: ['block', 'windows'], description: 'How the light is scheduled. "block" (DEFAULT, the long-standing behaviour) = ONE hour per day, light stays ON until 23:00, blocks can span several days. "windows" = the light is ON only for the two hours of EACH favourable hour of the day and is switched off in between; several windows a day are normal, and consecutive favourable hours are merged into one longer window. Use "windows" only when the user asks for it for that house.' },
+          mode: { type: 'string', enum: ['block', 'windows'], description: 'How the light is scheduled. "block" (DEFAULT, the long-standing behaviour) = ONE hour per day, light stays ON until 23:00, blocks can span several days. "windows" = the light is ON only for the two hours of EACH favourable hour of the day and is switched off in between; several windows a day are normal, and consecutive favourable hours are merged into one longer window. Use "windows" only when the user asks for it for that house. FOUNTAINS too (Edu, 22/12/2026): with "windows" a fountain is ON for the two hours of EVERY positive hour (water hexagram \u2194 hour pillar), day or night, with no day / night limit. With "windows" always pass days (10 when the user says "per dieci giorni"): after those days the usual rule of that house / fountain is appended automatically until the new month (after_the_windows in the result: say it).' },
+          any_hour: { type: 'boolean', description: 'AQUARIUM, with mode "windows": true = no day / night limit, the night hours get their window too (the Vienna aquarium is day-only otherwise). Pass true when the user says the limit is lifted ("non c\'\u00e8 pi\u00f9 il limite diurno e notturno", "anche di notte").' },
+          hour_rule: { type: 'string', enum: ['full', 'any'], description: 'FOUNTAINS with mode "windows": which hours count as positive. "full" (default) = the water hexagram communicates with the hour pillar in BOTH Elements and Periods (about 1-4 hours a day). "any" = any single link, family included (9-11 hours a day: nearly always on). Use "any" only if the user asks for it.' },
+          then_normal: { type: 'boolean', description: 'With mode "windows" + days: false = do NOT append the usual rule after the windows (the plan then ends with the last window). Default true.' },
           days: { type: 'integer', description: 'OMIT it (default): the plan runs until the EXACT start of the next solar month (next Jie), Edu\'s rule. Pass a number only if the user asks for a specific number of days.' },
           hour: { type: 'string', description: 'FOUNTAINS only (vienna-letto / vienna-porta). The user CHOOSES the Chinese hour of ONE switch-on instead of the best hour of the rule: zi, chou, yin, mao, chen, si, wu, wei, shen, you, xu, hai. Use it whenever the user asks to switch a fountain on at a given hour ("accendi la fontana all\'ora Zi", "programma l\'accensione a Chou stanotte"): the user\'s choice wins, never refuse it because the rule picked another hour. It must be an hour of that fountain\'s period (A: mao..xu, B: hai, zi, chou, yin, mao). It applies to ONE period only: the first one of the plan (today / tonight), or the one of hour_date; every other day keeps the rule. The row comes back with forced_hour:true and positive:true/false (say plainly when the chosen hour is not a positive one). OFF stays at the end of the period.' },
           hour_date: { type: 'string', description: 'With hour: the date YYYY-MM-DD of the period to change (for Fountain B the date on which the night BEGINS). Omit it for today / tonight.' },
@@ -7841,10 +7844,91 @@
       if (wh.length) parts.push('water hex ' + W.hex + '↔hour ' + hG + hZ + ': ' + wh.join(', '));
       if (wd.length) parts.push('water hex ' + W.hex + '↔day ' + dG + dZ + ': ' + wd.join(', '));
       if (hd.length || sk) parts.push('hour↔day: ' + (hd.length ? hd.join(', ') : sk));
-      return { branch: hG + hZ, day: dG + dZ, positive: !!(wh.length || wd.length),
+      return { branch: hG + hZ, day: dG + dZ, positive: !!(wh.length || wd.length), wh: wh,
                score: wh.length * 4 + wd.length * 4 + hd.length * 2 + (sk ? 1 : 0), via: parts.join(' · ') };
     };
     var nowT = Math.ceil((Date.now() + 60000) / 60000) * 60000;
+    // ── MODE windows (Edu, 22/12/2026) ──────────────────────────────────────────────────────
+    // "Si deve accendere solo per le due ore positive e poi spegnere. Si può riaccendere nello stesso
+    // modo anche diverse ore durante il giorno o la notte. Stessa cosa per le fontanelle A e B. Non c'è
+    // più il limite diurno e notturno." The fountain is ON only for the two hours of EACH positive hour,
+    // any of the twelve, day or night, and OFF in between; touching hours are merged. Here an hour is
+    // positive only when the water hexagram communicates with the HOUR pillar itself, and in BOTH
+    // dimensions, Elements AND Periods (hour_rule 'full', the default: 1-4 hours a day). Measured on
+    // 22-31/12/2026: a link in one dimension or by family alone (hour_rule 'any') holds for 9-11 hours
+    // out of 12, i.e. the fountain would be on nearly all day, which is not what "only the positive
+    // hours" asks. CHOICE OF CLAUDE, to be confirmed by Edu. `days` = how many days from today (default
+    // 10); after them the usual rule of this fountain takes over again until the new month, so the
+    // plan never just runs out (then_normal:false to stop at the last window).
+    if (String(input.mode || '').toLowerCase() === 'windows') {
+      var wDays = Math.max(1, parseInt(input.days, 10) || 10);
+      var anyRule = String(input.hour_rule || 'full').toLowerCase() === 'any';
+      var endW = _civilToEpoch(_isoPlus(start, wDays), 0, utc), winsW = [], perDay = {};
+      for (var wi = 0; wi <= wDays; wi++) {
+        var Dw = _isoPlus(start, wi);
+        for (var kw = 0; kw < 12; kw++) {
+          // hour kw of the SOLAR day Dw; Zi begins at solar 23:00 of the day before
+          var onW = kw === 0 ? _solarToEpoch(_isoPlus(Dw, -1), 23 * 60, lon, utc) : _solarToEpoch(Dw, (2 * kw - 1) * 60, lon, utc);
+          var offW = onW + 7200000;
+          if (offW <= nowT || onW >= endW) continue;
+          var rw = null; try { rw = _ftRank(Dw, kw); } catch (e) {}
+          var whw = (rw && rw.wh) || [];
+          var okW = anyRule ? whw.length > 0
+                            : (whw.some(function (x) { return /Elements/.test(x); }) && whw.some(function (x) { return /Periods/.test(x); }));
+          if (!okW) continue;                                                // the hour itself must talk with the water hexagram
+          winsW.push({ date: Dw, onTs: Math.max(onW, nowT), offTs: Math.min(offW, endW), parts: [{ k: kw, branch: rw.branch, day: rw.day, via: rw.via, score: rw.score }] });
+        }
+      }
+      var schedW = _mergeWindows(winsW).map(function (w) {
+        var ps = w.parts || [];
+        var loc = new Date(w.onTs + (utc * 3600000)).toISOString().slice(0, 10);   // civil date of the switch-on at the house
+        perDay[loc] = (perDay[loc] || 0) + 1;
+        return { date: loc, hours: ps.map(function (x) { return _FT_NM[x.k] + ' ' + x.branch; }).join(' + '), day: ps[0] && ps[0].day,
+                 window_hours: Math.round((w.offTs - w.onTs) / 360000) / 10,
+                 via: ps.map(function (x) { return x.via; }).join(' | ').slice(0, 260),
+                 onTs: w.onTs, offTs: w.offTs, on_local: new Date(w.onTs).toString(), off_local: new Date(w.offTs).toString() };
+      });
+      var rowsW = schedW.map(function (x) { return { date: x.date, onTs: x.onTs, offTs: x.offTs }; });
+      // after the windows days: back to this fountain's usual rule until the new month
+      var afterW = null;
+      if (input.then_normal !== false) {
+        try {
+          var nrm = await _programFountain(rh, cfg, { house: input.house }, _nextJie(Date.now()));
+          var ex = ((nrm && nrm.scheduled) || []).filter(function (x) { return x.onTs >= endW; });
+          ex.forEach(function (x) { rowsW.push({ date: x.date, onTs: x.onTs, offTs: x.offTs }); });
+          afterW = { rule: 'the usual rule of this fountain (one switch-on per ' + (F.period === 'day' ? 'day' : 'night') + ')', from: _isoPlus(start, wDays), rows: ex.length,
+                     until: nrm && nrm.plan_ends ? nrm.plan_ends.at_local : undefined };
+        } catch (e) { afterW = { error: 'could not add the usual rule after the windows: ' + ((e && e.message) || e) }; }
+      }
+      var noShW = rh.cfg.shelly === false, commitW = (input.commit === true || input.commit === 'true' || input.commit === 1) && !noShW && !!cfg, respW = null, errW = null;
+      if (commitW) {
+        try {
+          var resW = await fetch(cfg.url + '?set_plan&device=' + rh.cfg.device + '&token=' + encodeURIComponent(cfg.token),
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ days: rowsW }) });
+          respW = await resW.json().catch(function () { return null; });
+          if (!resW.ok) errW = 'HTTP ' + resW.status;
+        } catch (e) { errW = 'Shelly request failed: ' + ((e && e.message) || e); }
+      }
+      var showW = schedW.slice(0, 14);
+      return {
+        scanner: 'fountain_plan', plan_mode: 'windows', fountain: F.label, device: rh.cfg.device,
+        placement: { facing: F.facing, water: F.water, water_hexagram: W.hex },
+        rule: 'WINDOWS (Edu, 22/12/2026): ON only for the two hours of each POSITIVE hour, day or night, OFF in between; hours that touch are one window. '
+          + 'Positive hour = water hex ' + W.hex + ' communicates with the HOUR pillar ' + (anyRule
+              ? 'in any way (Hetu, Adding 5/10/15, Pure Qi, shared family): most hours of the day qualify.'
+              : 'in BOTH Elements AND Periods (Hetu, Adding 5/10/15 or Pure Qi in each).') + ' No day / night limit.',
+        hour_rule: anyRule ? 'any' : 'full',
+        days: wDays, from: start, windows_end_local: new Date(endW).toString(),
+        windows_count: schedW.length, windows_per_day: perDay,
+        after_the_windows: afterW || undefined,
+        mode: noShW ? 'by_hand' : (commitW ? 'committed' : 'preview'), has_shelly: !noShW,
+        scheduled_shown: showW.length, scheduled: showW,
+        scheduled_note: schedW.length > showW.length ? ('Only the first ' + showW.length + ' windows are listed here (' + schedW.length + ' in all): give the count per day from windows_per_day, not every row.') : undefined,
+        deposit_rows: rowsW.length, deposited: commitW ? !errW : false, worker_error: errW || undefined,
+        worker: commitW && respW ? { stored_days: respW.stored_days } : undefined,
+        note: 'Times are the house wall clock. ' + (commitW ? '' : 'This is a PREVIEW: nothing is deposited until commit:true.')
+      };
+    }
     // Session 59 (Edu 22/11/2026): the user may CHOOSE the hour of one switch-on ("accendi all'ora Zi").
     // It replaces the hour of the rule for ONE period (the first of the plan, or hour_date); OFF unchanged.
     var _FT_PY = ['zi', 'chou', 'yin', 'mao', 'chen', 'si', 'wu', 'wei', 'shen', 'you', 'xu', 'hai'];
@@ -7949,6 +8033,9 @@
     // 'block' (default) keeps the historical behaviour; 'windows' lights only the two
     // hours of each favourable hour. Per-house, so one house can move without the other.
     var windowsMode = (String(input.mode || 'block').toLowerCase() === 'windows');
+    // Edu 22/12/2026: "Non c'è più il limite diurno e notturno" — in windows mode a day-only house (Vienna)
+    // may light the night hours too when asked (any_hour:true).
+    var anyHour = (input.any_hour === true || input.any_hour === 'true' || input.any_hour === 1);
     // Water is the MEANS, not the purpose: an optional purpose narrows the plan to hours
     // that also open that purpose's Qimen door ("program only Wealth activations").
     var wantPurpose = (input.purpose || '').toLowerCase();
@@ -8013,7 +8100,7 @@
       var _wins = [];
       rows.forEach(function (r) {
         if (!r || !r.date || !r.branch) return;
-        if (rh.cfg.dayOnly && !_DAY_ONLY_BRANCHES[r.branch]) return;   // day-only house: no night windows
+        if (rh.cfg.dayOnly && !anyHour && !_DAY_ONLY_BRANCHES[r.branch]) return;   // day-only house: no night windows (unless any_hour)
         var w = _branchWindow(r.date, r.branch, rh.cfg.lon, rh.cfg.utc);
         if (!w || !isFinite(w.onTs)) { skipped.push({ date: r.date, reason: 'unknown branch ' + r.branch }); return; }
         _wins.push({ date: r.date, onTs: w.onTs, offTs: w.offTs, parts: [r] });
@@ -8328,6 +8415,24 @@
       scheduled = scheduled.filter(function (s) { return s.onTs < _jie.ms; });
       scheduled.forEach(function (s) { if (s.offTs > _jie.ms) { s.offTs = _jie.ms; s.off_local = new Date(_jie.ms).toString(); s.off_note = 'OFF at the start of the new month (' + _jie.name + ')'; } });
     }
+    if (input._rowsOnly) return { _rows: _rows, _jie: _jie };                 // internal: the rows of the usual rule (see below)
+    // Edu 22/12/2026: windows for N days, then the usual rule of the house again until the new month,
+    // so the plan never just runs out (then_normal:false to stop at the last window).
+    var afterWindows = null;
+    if (windowsMode && input.days != null) {
+      var _endW = _civilToEpoch(_isoPlus(start, days), 0, rh.cfg.utc), _nowW = Date.now() + 60000;
+      _rows = _rows.filter(function (r) { return r.onTs < _endW && r.offTs > _nowW; })
+                   .map(function (r) { return { date: r.date, onTs: Math.max(r.onTs, _nowW), offTs: Math.min(r.offTs, _endW) }; });   // a window already begun: ON from now
+      if (input.then_normal !== false) {
+        try {
+          var _nrm = await toolProgramAquariumLight({ house: input.house, purpose: input.purpose, _rowsOnly: true });
+          var _ex = ((_nrm && _nrm._rows) || []).filter(function (r) { return r.onTs >= _endW; });
+          _ex.forEach(function (r) { _rows.push(r); });
+          afterWindows = { rule: 'the usual rule of this house', from: _isoPlus(start, days), rows: _ex.length,
+                           until: _nrm && _nrm._jie ? new Date(_nrm._jie.ms).toString() : undefined, error: _nrm && _nrm.error ? _nrm.error : undefined };
+        } catch (e) { afterWindows = { error: 'could not add the usual rule after the windows: ' + ((e && e.message) || e) }; }
+      }
+    }
     var body = { days: _rows };
     var workerResp = null, workerErr = null, digestOut = null;
     if (commit) {
@@ -8379,6 +8484,7 @@
         ? 'DAY-ONLY house: never on at night. ON at the best positive hour of the day from Mao (solar 05:00) to Xu; a day with no positive hour (mao_default) is switched ON at the Mao hour all the same. OFF ALWAYS at the start of Hai (21:00 true solar time) of the same day — never 23:00, never over the night. Say these rules, not the general ones.'
         : '2nd half of Zi (solar 00:00) .. end of You (solar 19:00); OFF at 23:00 civil. A late hour (Xu/Hai) is taken only when its block runs past 23:00 of the same day.',
       scheduled_days: scheduled.length, scheduled: scheduled, deposit_rows: _rows.length,
+      any_hour: (windowsMode && anyHour) || undefined, after_the_windows: afterWindows || undefined,
       skipped: skipped,
       deposited: commit ? !workerErr : false,
       // The two are independent: a failed summary must never be read as a failed plan.
